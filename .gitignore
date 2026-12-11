@@ -23,9 +23,6 @@ docs/*
 /doc/
 /inst/doc/
 dev/*
-# The August 2026 pre-CRAN review record (briefs, reports, findings) is
-# tracked so the review is versioned and visible to every clone.
-!dev/review-2026-08/
 /paper/
 
 # Tracked, but excluded from the tarball by .Rbuildignore (see the entries
