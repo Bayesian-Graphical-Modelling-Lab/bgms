@@ -168,6 +168,19 @@ released from this line yet.
   validated at entry; and `sample_graph_prior()`'s joint-specification
   metadata reports the effective Bernoulli prior used for conditioning.
 
+* GGM fits ran slowly where R uses a multi-threaded OpenBLAS, because the
+  OpenBLAS threads competed with the chains for the cores. On a four-core
+  Ubuntu 26.04 machine (OpenBLAS 0.3.32), a four-chain GGM fit with 20
+  variables did not finish in fifteen minutes; with one OpenBLAS thread it
+  takes under a minute. `bgm()`, `bgmCompare()`, `prior_sensitivity_check()`,
+  `sample_ggm_prior()`, the prior-only chain behind
+  `extract_prior_inclusion_probabilities()`, `simulate_mrf()`, and `simulate()`
+  on fits with continuous variables now set the OpenBLAS thread count to one
+  while they run and restore the earlier count on exit. On these systems, a
+  fit with continuous variables and a fixed seed can give draws that differ
+  from those of earlier versions. With R's own BLAS, the default on macOS and
+  Windows, nothing changes.
+
 ## Diagnostics
 
 * `prior_sensitivity_check()` now uses the original fit's `verdicts()` flag

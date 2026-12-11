@@ -26,6 +26,9 @@ bb_between_or_sentinel = function(value) {
 # ==============================================================================
 run_sampler = function(spec) {
   stopifnot(inherits(spec, "bgm_spec"))
+  # A multi-threaded OpenBLAS runs on one thread until this function exits.
+  openblas_threads = set_openblas_threads(1L)
+  on.exit(set_openblas_threads(openblas_threads), add = TRUE)
 
   raw = switch(spec$model_type,
     ggm       = run_sampler_ggm(spec),

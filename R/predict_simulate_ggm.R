@@ -80,6 +80,9 @@ build_precision_from_draw = function(pairwise_vec, main_vec, p) {
 simulate_bgms_ggm = function(object, nsim, seed, method, ndraws,
                              num_variables, data_columnnames,
                              cores, progress_type) {
+  # A multi-threaded OpenBLAS runs on one thread until this function exits.
+  openblas_threads = set_openblas_threads(1L)
+  on.exit(set_openblas_threads(openblas_threads), add = TRUE)
   # The model is fit on training-mean-centered data; simulate on the original
   # scale by using the stored means. Older fits without stored means fall
   # back to the centered (zero-mean) scale.

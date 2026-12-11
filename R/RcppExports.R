@@ -21,18 +21,6 @@ test_corrected_bb_theta_draw <- function(a_post, b_post, theta_grid, logC, n_dra
     .Call(`_bgms_test_corrected_bb_theta_draw`, a_post, b_post, theta_grid, logC, n_draws, seed, theta_init)
 }
 
-get_explog_switch <- function() {
-    .Call(`_bgms_get_explog_switch`)
-}
-
-rcpp_ieee754_exp <- function(x) {
-    .Call(`_bgms_rcpp_ieee754_exp`, x)
-}
-
-rcpp_ieee754_log <- function(x) {
-    .Call(`_bgms_rcpp_ieee754_log`, x)
-}
-
 ggm_test_gibbs_sweep <- function(suf_stat, n, edge_indicators, pairwise_scale, gamma_shape, gamma_rate, n_sweeps, seed) {
     .Call(`_bgms_ggm_test_gibbs_sweep`, suf_stat, n, edge_indicators, pairwise_scale, gamma_shape, gamma_rate, n_sweeps, seed)
 }
@@ -107,6 +95,22 @@ sample_mixed_mrf_gibbs <- function(num_states, pairwise_disc_r, pairwise_cross_r
 
 run_mixed_simulation_parallel <- function(mux_samples, disc_samples, muy_samples, cont_samples, cross_samples, draw_indices, num_states, p, q, num_categories, variable_type_r, baseline_category, iter, nThreads, seed, progress_type) {
     .Call(`_bgms_run_mixed_simulation_parallel`, mux_samples, disc_samples, muy_samples, cont_samples, cross_samples, draw_indices, num_states, p, q, num_categories, variable_type_r, baseline_category, iter, nThreads, seed, progress_type)
+}
+
+get_explog_switch <- function() {
+    .Call(`_bgms_get_explog_switch`)
+}
+
+rcpp_ieee754_exp <- function(x) {
+    .Call(`_bgms_rcpp_ieee754_exp`, x)
+}
+
+rcpp_ieee754_log <- function(x) {
+    .Call(`_bgms_rcpp_ieee754_log`, x)
+}
+
+set_openblas_threads <- function(num_threads) {
+    .Call(`_bgms_set_openblas_threads`, num_threads)
 }
 
 test_omrf_residual_invariant <- function(observations, num_categories, pairwise, warmup, seed, target_accept = 0.44, enable_selection = TRUE, learn_sd = TRUE) {

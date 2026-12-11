@@ -162,6 +162,9 @@ sbm_factorized_edge_marginal = function(prior) {
 # at fit time, so the chain targets the same prior the fit used.
 # ------------------------------------------------------------------
 prior_only_chain_pips = function(spec, iter, warmup) {
+  # A multi-threaded OpenBLAS runs on one thread until this function exits.
+  openblas_threads = set_openblas_threads(1L)
+  on.exit(set_openblas_threads(openblas_threads), add = TRUE)
   d = spec$data
   p = spec$prior
   s = spec$sampler
