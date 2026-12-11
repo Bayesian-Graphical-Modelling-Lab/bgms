@@ -218,6 +218,9 @@ sample_ggm_prior = function(
 ) {
   spec = match.arg(spec)
   update_method = match.arg(update_method)
+  # A multi-threaded OpenBLAS runs on one thread until this function exits.
+  openblas_threads = set_openblas_threads(1L)
+  on.exit(set_openblas_threads(openblas_threads), add = TRUE)
   if(lifecycle::is_present(step_size)) {
     lifecycle::deprecate_warn(
       "0.2.1", "sample_ggm_prior(step_size = )",

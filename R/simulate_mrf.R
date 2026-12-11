@@ -186,6 +186,9 @@ simulate_mrf = function(num_states,
                         baseline_category,
                         iter = 1e3,
                         seed = NULL) {
+  # A multi-threaded OpenBLAS runs on one thread until this function exits.
+  openblas_threads = set_openblas_threads(1L)
+  on.exit(set_openblas_threads(openblas_threads), add = TRUE)
   # Check num_states, num_variables ------
   check_positive_integer(num_states, "num_states")
   check_positive_integer(num_variables, "num_variables")

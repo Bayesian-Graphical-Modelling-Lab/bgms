@@ -26,6 +26,9 @@
 # ------------------------------------------------------------------
 simulate_bgms_mixed = function(object, nsim, seed, method, ndraws,
                                arguments, iter, cores, progress_type) {
+  # A multi-threaded OpenBLAS runs on one thread until this function exits.
+  openblas_threads = set_openblas_threads(1L)
+  on.exit(set_openblas_threads(openblas_threads), add = TRUE)
   p = arguments$num_discrete
   q = arguments$num_continuous
   data_columnnames = arguments$data_columnnames
