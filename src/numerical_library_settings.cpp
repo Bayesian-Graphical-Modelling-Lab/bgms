@@ -37,12 +37,12 @@ Rcpp::NumericVector rcpp_ieee754_log(Rcpp::NumericVector x) {
 // A count below 1, NA included, is ignored, so the returned value can be
 // passed back to restore the previous count.
 //
-// The samplers invert and solve matrices as wide as the number of variables.
-// A multi-threaded OpenBLAS runs those LAPACK routines (dpotri, dtrtrs) on
-// its thread pool even at 15 to 20 variables, and its idle threads busy-wait,
-// so they compete with parallel chains and forked workers for the cores. The
-// R functions that run a sampler or simulate continuous variables set the
-// count to one while they run.
+// The samplers invert matrices and solve triangular systems whose size is at
+// most the number of variables. A multi-threaded OpenBLAS runs those LAPACK
+// routines (dpotri, dtrtrs) on its thread pool even for small matrices, and
+// its idle threads busy-wait, so they compete with parallel chains and forked
+// workers for the cores. The R functions that run a sampler or simulate
+// continuous variables set the count to one while they run.
 // [[Rcpp::export]]
 int set_openblas_threads(int num_threads) {
 #ifndef _WIN32
