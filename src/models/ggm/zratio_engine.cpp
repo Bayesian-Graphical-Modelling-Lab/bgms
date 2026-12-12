@@ -655,9 +655,9 @@ double ZRatioEngine::log_zratio(const arma::imat& G, int i, int j) {
         n_isolated_++;
         return MY_LOG(psi0_);
     }
-    // The absolute-moment surface serves the cell whenever one is attached:
-    // decompose the block and sum per-component moments. Otherwise fall through to the
-    // additive-counts saddle.
+    // When an absolute-moment surface is attached, decompose the block and sum
+    // the per-component moments. Otherwise fall through to the additive-counts
+    // saddle.
     //
     // The deployment policy -- which (shape, slab, eta) cells get a surface --
     // lives in R (zratio_build_surfaces, which returns NULL outside the

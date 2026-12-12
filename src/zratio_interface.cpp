@@ -1,10 +1,9 @@
 // -----------------------------------------------------------------------------
 // zratio_interface.cpp
 //
-// Production R-facing entry for the hierarchical-spec per-edge Z-ratio engine.
-// Kept apart from the test_zratio_* entries (test_functions.cpp), which
-// drive the engine in isolation for tests: this file holds the entry the fit
-// itself calls.
+// R-facing entry for the hierarchical-spec per-edge Z-ratio engine that the fit
+// itself calls. The test_zratio_* entries in test_functions.cpp drive the
+// engine in isolation for tests.
 // -----------------------------------------------------------------------------
 
 // [[Rcpp::depends(RcppArmadillo)]]
@@ -14,16 +13,17 @@
 
 // -----------------------------------------------------------------------------
 // zratio_block_oracle_moments:
-//   Weighted block moments (S1, S2) from the block-Gibbs oracle on a bare
-//   mediating component, standing alone (no host graph). This is the offline
-//   anchor generator for the absolute-moment surfaces (called on every
-//   alpha = 1 hierarchical fit by R/zratio_surfaces.R): for a CN cluster every
-//   node is a common neighbour, so si = sj = all block rows; for a bipartite
-//   bridge structure si = side-A rows, sj = side-B rows (both 0-based into
-//   `a_blk`). Reuses the Schur+rank-2-SMW kernel, so the anchors
+//   Weighted block moments (S1, S2) from the block-Gibbs oracle on a mediating
+//   component without a host graph. R/zratio_surfaces.R calls it at fit setup
+//   to generate the anchors for the absolute-moment surfaces, on every
+//   hierarchical fit whose precision shape is in the validated range. For a CN
+//   cluster every node is a common neighbour, so si = sj = all block rows. For
+//   a bipartite bridge structure si = side-A rows and sj = side-B rows (both
+//   0-based into `a_blk`). Reuses the Schur+rank-2-SMW kernel, so the anchors
 //   are drawn from the same law the sampler uses. addc/tg/ihat/ghat/wt/psi0 are
-//   unused by the moment recipe (it reads only delta, eta, sigma = 1) but the
-//   engine constructor requires them; pass the fit-time constants for the cell.
+//   unused by the moment recipe (it reads only delta, eta, sigma = 1), but the
+//   engine constructor requires them, so pass the fit-time constants for the
+//   cell.
 // -----------------------------------------------------------------------------
 
 // [[Rcpp::export(name = "zratio_block_oracle_moments")]]

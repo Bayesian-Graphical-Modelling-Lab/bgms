@@ -1,8 +1,8 @@
-// R-facing entries that run a sampler: the OMRF, GGM and mixed MRF models, and
-// the GGM prior. Each builds its model, fills the sampler configuration, and
-// runs the chains through run_mcmc_sampler(). The three model entries take the
-// sampler type and the edge-selection setting from R. The prior entry uses NUTS
-// on a fixed graph.
+// R-facing entries that run a sampler for the OMRF, GGM and mixed MRF models
+// and for the GGM prior. Each builds its model, fills the sampler
+// configuration, and runs the chains through run_mcmc_sampler(). The three
+// model entries take the sampler type and the edge-selection setting from R.
+// The prior entry uses NUTS on a fixed graph.
 
 #include <vector>
 #include <memory>
@@ -23,7 +23,7 @@
 
 
 // =============================================================================
-//   OMRF: ordinal and Blume-Capel variables
+//   OMRF (ordinal and Blume-Capel variables)
 // =============================================================================
 
 // R-exported function to sample from an OMRF model. Takes the model
@@ -184,7 +184,7 @@ Rcpp::List sample_omrf(
 
 
 // =============================================================================
-//   GGM: continuous variables
+//   GGM (continuous variables)
 // =============================================================================
 
 // [[Rcpp::export]]
@@ -279,11 +279,11 @@ Rcpp::List sample_ggm(
     // so the between-edge moves target p(K | Gamma) = rho_Gamma(K)/Z(Gamma).
     // The constants are resolved at R spec-build (zratio_constants); each
     // chain clone deep-copies the engine with its cache.
-    // The spec carries the whole deployment policy R resolved -- constants,
-    // absolute-moment surfaces, isolated-edge routing, gauge sweeps -- and
+    // The spec carries the whole deployment policy R resolved (constants,
+    // absolute-moment surfaces, isolated-edge routing, gauge sweeps).
     // zratio_engine_from_spec is the one place that reads it, shared with the
-    // mixed sampler and test_zratio_spec_eval() so the routes cannot diverge. The
-    // rng pointer is rebound per chain clone by GGMModel.
+    // mixed sampler and test_zratio_spec_eval() so the routes cannot diverge.
+    // The rng pointer is rebound per chain clone by GGMModel.
     int zratio_gauge_sweeps = 0;
     if (zratio_spec.isNotNull()) {
         Rcpp::List zs(zratio_spec.get());
@@ -343,7 +343,7 @@ Rcpp::List sample_ggm(
 
 
 // =============================================================================
-//   Mixed MRF: discrete and continuous variables
+//   Mixed MRF (discrete and continuous variables)
 // =============================================================================
 
 // R-exported function to sample from a Mixed MRF model. Takes the model

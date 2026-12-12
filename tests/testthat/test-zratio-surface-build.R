@@ -1,6 +1,6 @@
-# End-to-end accuracy gate for the absolute-moment surface: build the surface
-# from real block-Gibbs anchors (zratio_build_surfaces) and check that its
-# deployed per-edge log-ratio tracks the per-component gold oracle far more
+# End-to-end accuracy gate for the absolute-moment surface. It builds the
+# surface from real block-Gibbs anchors (zratio_build_surfaces) and checks that
+# its deployed per-edge log-ratio tracks the per-component gold oracle far more
 # tightly than the additive kernel it replaces. This is the in-suite counterpart
 # of the release cert (which runs the same comparison at q = 50); here a small
 # size cap keeps the build well under a second. Caches are disabled so the build

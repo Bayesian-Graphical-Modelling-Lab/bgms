@@ -1,6 +1,6 @@
 // Functions exported to R for the tests in tests/testthat and the scripts in
-// certification/. The package's R code does not call them. Each drives one
-// piece of the C++ code in isolation.
+// certification/. The package's R code does not call them. Each calls one part
+// of the C++ code without running a fit.
 
 #include <RcppArmadillo.h>
 
@@ -406,7 +406,7 @@ Rcpp::List test_omrf_residual_invariant(
 // calls logp_and_gradient() directly.
 //
 // The flat layout is the sampler's own: overall mains, overall pairs, active
-// main differences, active pair differences -- see
+// main differences, active pair differences. See
 // vectorize_model_parameters_bgmcompare().
 // =============================================================================
 

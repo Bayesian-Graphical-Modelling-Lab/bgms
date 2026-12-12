@@ -410,8 +410,8 @@ Rcpp::List run_bgmCompare_parallel(
     difference_edge_prior = std::make_unique<BernoulliEdgePrior>();
   }
 
-  // A second WarmupSchedule, built with the same arguments as the one inside
-  // each chain, gives the progress bar its total number of warmup iterations.
+  // The progress bar's total number of warmup iterations is read from a second
+  // WarmupSchedule, built with the same arguments as the one inside each chain.
   WarmupSchedule warmup_schedule_temp(warmup, difference_selection, (update_method_enum != adaptive_metropolis));
   int total_warmup = warmup_schedule_temp.total_warmup;
   ProgressManager pm(num_chains, iter, total_warmup, 50, progress_type, true, progress_callback);

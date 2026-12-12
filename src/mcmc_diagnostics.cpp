@@ -234,8 +234,7 @@ struct RhatWorker : public RcppParallel::Worker {
         //            (0/0), report NA.
         //   B  > 0 -> sub-chains are constant at different values (chains stuck
         //            in different states); the between/within ratio diverges, so
-        //            report +Inf, because NA would not show that the chains are
-        //            stuck in different states.
+        //            report +Inf. An NA would not show this.
         rhat[j] = (B > 0.0) ? R_PosInf : NA_REAL;
       }
     }
@@ -294,9 +293,10 @@ Rcpp::NumericVector compute_rhat_cpp(Rcpp::NumericVector array3d) {
 // ============================================================================
 //
 // For binary (0/1) MCMC draws, ESS is computed from transition counts
-// rather than AR spectral density. For each parameter, the mean pools the
-// draws across chains, but the consecutive-pair transitions are counted
-// within each chain and summed -- a chain boundary is not a transition:
+// rather than AR spectral density. For each parameter, the mean is taken over
+// the draws pooled across chains, but the consecutive-pair transitions are
+// counted within each chain and summed, because a chain boundary is not a
+// transition. The counts are
 //   n00, n01, n10, n11
 // Then:
 //   a = n01 / (n00 + n01)
@@ -339,13 +339,14 @@ struct IndicatorESSWorker : public RcppParallel::Worker {
 
       const double* base = data + j * niter * nchains;
 
-      // The draws are pooled for the mean, but transitions are not: a chain's
-      // first draw has no predecessor, and the previous chain's last draw is an
-      // independent state, not the one that preceded it. A scan through the
-      // pooled buffer would count one transition at each chain boundary,
-      // nchains - 1 per parameter. On an edge with no transitions within any
-      // chain, that count would become nonzero and the transition ESS finite
-      // instead of NA. So each chain restarts the scan from its own first draw.
+      // The draws are pooled for the mean, but transitions are counted per
+      // chain. A chain's first draw has no predecessor, and the previous
+      // chain's last draw is an independent state, not the one that preceded it.
+      // A scan through the pooled buffer would count one transition at each
+      // chain boundary, nchains - 1 per parameter. On an edge with no
+      // transitions within any chain, that count would become nonzero and the
+      // transition ESS finite instead of NA. So each chain restarts the scan
+      // from its own first draw.
       for(int c = 0; c < nchains && !has_nonfinite; c++) {
         const double* col = base + c * niter;
         if(niter < 1) continue;

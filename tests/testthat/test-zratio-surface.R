@@ -2,7 +2,7 @@
 # decomposition into disjoint CN clusters + bipartite bridge structures,
 # per-component raw-poly surface evaluation (or additive below size_min), the
 # summed two-moment saddle, and the alpha != 1 slab-family fence. The surface is
-# SYNTHETIC (fixed coefficients), isolating the C++ deploy from any Monte-Carlo
+# synthetic (fixed coefficients), isolating the C++ deploy from any Monte-Carlo
 # build. Decomposition/eval are checked against an independent R reimplementation
 # on hand-built blocks with a known component structure.
 
