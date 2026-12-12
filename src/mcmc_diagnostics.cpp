@@ -159,7 +159,7 @@ struct ESSWorker : public RcppParallel::Worker {
 //
 // The Brooks-Gelman degrees-of-freedom adjustment used by coda::gelman.diag
 // (Rhat = sqrt(df_adj * R2), df_adj = (df_V + 3)/(df_V + 1)) is intentionally
-// NOT applied. On a nearly-saturated binary indicator chain -- one sub-chain
+// not applied. On a nearly-saturated binary indicator chain -- one sub-chain
 // carrying a brief excursion while the rest are constant -- df_V collapses to
 // exactly 2, so df_adj -> 5/3 and Rhat -> sqrt(5/3) ~ 1.291 regardless of the
 // draws, flagging the most decisive edges as unconverged.
@@ -230,12 +230,12 @@ struct RhatWorker : public RcppParallel::Worker {
         rhat[j] = std::sqrt(var_plus / W);
       } else {
         // W == 0: every sub-chain is individually constant.
-        //   B == 0 -> all sub-chains hold the SAME constant; Rhat is undefined
+        //   B == 0 -> all sub-chains hold the same constant; Rhat is undefined
         //            (0/0), report NA.
-        //   B  > 0 -> sub-chains are constant at DIFFERENT values (chains stuck
+        //   B  > 0 -> sub-chains are constant at different values (chains stuck
         //            in different states); the between/within ratio diverges, so
-        //            report +Inf as a loud non-convergence alarm rather than the
-        //            silent NA that would hide genuinely stuck chains.
+        //            report +Inf, because NA would not show that the chains are
+        //            stuck in different states.
         rhat[j] = (B > 0.0) ? R_PosInf : NA_REAL;
       }
     }
@@ -248,7 +248,6 @@ struct RhatWorker : public RcppParallel::Worker {
 // ============================================================================
 
 // Compute ESS for a 3D array [niter x nchains x nparam].
-// Multi-chain ESS = sum of per-chain ESS.
 // [[Rcpp::export(.compute_ess_cpp)]]
 Rcpp::NumericVector compute_ess_cpp(Rcpp::NumericVector array3d) {
   Rcpp::IntegerVector dims = array3d.attr("dim");
@@ -297,7 +296,7 @@ Rcpp::NumericVector compute_rhat_cpp(Rcpp::NumericVector array3d) {
 // For binary (0/1) MCMC draws, ESS is computed from transition counts
 // rather than AR spectral density. For each parameter, the mean pools the
 // draws across chains, but the consecutive-pair transitions are counted
-// WITHIN each chain and summed -- a chain boundary is not a transition:
+// within each chain and summed -- a chain boundary is not a transition:
 //   n00, n01, n10, n11
 // Then:
 //   a = n01 / (n00 + n01)
@@ -340,14 +339,13 @@ struct IndicatorESSWorker : public RcppParallel::Worker {
 
       const double* base = data + j * niter * nchains;
 
-      // The draws are pooled for the mean, but transitions are NOT: a chain's
+      // The draws are pooled for the mean, but transitions are not: a chain's
       // first draw has no predecessor, and the previous chain's last draw is an
-      // independent state, not the one that preceded it. Scanning straight
-      // through the pooled buffer fabricates one transition per chain boundary
-      // -- nchains - 1 per parameter -- which is exactly the corner where the
-      // counts matter, turning an honest n0->1 == n1->0 == 0 on a decisive edge
-      // into a 1 and its NA transition ESS into a finite, meaningless number.
-      // So each chain restarts the scan from its own first draw.
+      // independent state, not the one that preceded it. A scan through the
+      // pooled buffer would count one transition at each chain boundary,
+      // nchains - 1 per parameter. On an edge with no transitions within any
+      // chain, that count would become nonzero and the transition ESS finite
+      // instead of NA. So each chain restarts the scan from its own first draw.
       for(int c = 0; c < nchains && !has_nonfinite; c++) {
         const double* col = base + c * niter;
         if(niter < 1) continue;
@@ -410,8 +408,8 @@ struct IndicatorESSWorker : public RcppParallel::Worker {
 
 
 // Compute indicator transition ESS for a 3D array [niter x nchains x nparam].
-// Returns an [nparam x 8] matrix with columns:
-//   mean, sd, mcse, n00, n01, n10, n11, n_eff_mixt
+// The columns of the returned [nparam x 8] matrix are listed in the section
+// header above.
 // [[Rcpp::export(.compute_indicator_ess_cpp)]]
 Rcpp::NumericMatrix compute_indicator_ess_cpp(Rcpp::NumericVector array3d) {
   Rcpp::IntegerVector dims = array3d.attr("dim");

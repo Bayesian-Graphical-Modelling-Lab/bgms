@@ -35,8 +35,8 @@ struct ZRatioBlock {
 };
 
 /**
- * One family's (CN or bipartite) theta-independent absolute-moment surface
- * (Option B). log(S) is a raw bivariate quadratic in (L, d), L = log(size),
+ * One family's (CN or bipartite) theta-independent absolute-moment surface.
+ * log(S) is a raw bivariate quadratic in (L, d), L = log(size),
  * d = component density, over the 9 monomials
  *   [1, L, L^2, d, d^2, L*d, L^2*d, L*d^2, L^2*d^2]
  * fit once per analysis at the deployment (eta, delta) to block-Gibbs anchors
@@ -140,7 +140,7 @@ public:
     /// Default oracle block-Gibbs schedule (sweeps and burn-in) for the
     /// mediating-block sampler. Single source of truth: the set_oracle_params
     /// default arguments, the member initializers, and the sampler call sites
-    /// (sample_ggm.cpp, sample_mixed.cpp) all reference these.
+    /// (sample_model.cpp) all reference these.
     static constexpr int default_oracle_n_sweep = 300;
     static constexpr int default_oracle_burn = 30;
 
@@ -167,7 +167,7 @@ public:
     double saddle_ratio(double s1, double s2) const;
 
     /**
-     * Attach the Option-B absolute-moment surfaces. Once set (at the validated
+     * Attach the absolute-moment surfaces. Once set (at the validated
      * alpha = 1 diagonal, Normal or Cauchy slab), log_zratio decomposes the
      * mediating block into disjoint components and sums the per-component
      * surface moments into (S1, S2) instead of the additive-counts saddle. The
@@ -439,7 +439,7 @@ private:
      * counts, finds the CN clusters and bipartite bridges by union-find over
      * reused position-indexed scratch (no arma adjacency, no per-component heap
      * allocation), forms the canonical component-descriptor multiset, and serves
-     * the saddle from surf_cache_ keyed on it. Option B makes a component's
+     * the saddle from surf_cache_ keyed on it. The surface makes a component's
      * moments a function of (family, size, density) alone, so a block's logR
      * depends only on this multiset; the cache therefore adds no approximation
      * beyond what the surface already assumes, and accumulating in canonical
@@ -467,7 +467,7 @@ private:
     arma::vec tg_, ihat_, ghat_, wt_;
     double psi0_;
 
-    // Option-B absolute-moment surfaces (inert unless set_surface ran).
+    // Absolute-moment surfaces (inert unless set_surface ran).
     bool has_surface_ = false;
     // Isolated-edge routing (inert unless set_mediation_off ran).
     bool mediation_off_ = false;
@@ -552,7 +552,7 @@ private:
 /**
  * Build the engine for one fit from the R-side `zratio` spec list
  * (R/zratio_surfaces.R, zratio_spec_list): constants, oracle parameters, the
- * Option-B surfaces when R attached them, and the isolated-edge routing flag
+ * absolute-moment surfaces when R attached them, and the isolated-edge routing flag
  * when R set it. The rng pointer is rebound per chain clone by the model.
  *
  * One builder for every caller -- both samplers and the test interface -- so a

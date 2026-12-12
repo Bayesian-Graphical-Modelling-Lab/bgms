@@ -69,7 +69,7 @@ gold_bank = function(zc, cell, family, sizes, sweeps, burn, seeds,
     run_one = function(k) {
       G = gold_block(family, todo$size[k])
       t0 = proc.time()[["elapsed"]]
-      g = bgms:::zratio_test_gold_moments(
+      g = bgms:::test_zratio_gold_moments(
         G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
         zc$delta, zc$eta, as.integer(sweeps), as.integer(burn),
         as.integer(todo$seed[k]), identical(cell$slab, "cauchy"), cell$alpha

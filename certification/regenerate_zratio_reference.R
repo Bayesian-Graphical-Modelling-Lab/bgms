@@ -155,7 +155,7 @@ for(i in regen) {
     edges = cbind(eu[, 1], eu[, 2])
     for(variant in variants) {
       addc = switch(variant, base = cl$addc6, direct = addc13, clamp = addc23)
-      res = bgms:::zratio_test_eval(
+      res = bgms:::test_zratio_eval(
         g, edges, addc, cl$tg, cl$ihat, cl$ghat, cl$wt, cl$psi0
       )
       key = paste(gn, variant, sep = "_")

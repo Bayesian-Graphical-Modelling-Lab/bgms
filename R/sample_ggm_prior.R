@@ -353,9 +353,10 @@ sample_ggm_prior = function(
       zc,
       gauge_sweeps = if(isTRUE(zratio_diagnostics)) zratio_gauge_sweeps() else 0L
     )
-    # Deploy the same Option-B surface the posterior chain uses, so the prior
-    # chain (SBC reference) carries an identical per-edge correction. Silent on
-    # a fallback: the SBC reference must not add console noise to the loop.
+    # Deploy the same absolute-moment surface the posterior chain uses, so the
+    # prior chain (SBC reference) carries an identical per-edge correction.
+    # Silent on a fallback: the SBC reference must not add console noise to the
+    # loop.
     # The prior chain is single-threaded, so the build gets one worker unless
     # options(bgms.zratio_surface_cores) says otherwise. Stated rather than
     # defaulted: this is the one caller with no `cores` of its own to pass on,

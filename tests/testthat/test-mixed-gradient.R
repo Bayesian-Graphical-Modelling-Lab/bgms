@@ -16,11 +16,11 @@ mixed_fd_gradient = function(params, x, y, num_cats, is_ord, base_cat,
     p_minus = params
     p_plus[k] = p_plus[k] + eps
     p_minus[k] = p_minus[k] - eps
-    fp = mixed_test_logp_and_gradient(
+    fp = test_mixed_logp_and_gradient(
       p_plus, x, y, num_cats, as.integer(is_ord),
       base_cat, edge_ind, scale
     )$value
-    fm = mixed_test_logp_and_gradient(
+    fm = test_mixed_logp_and_gradient(
       p_minus, x, y, num_cats, as.integer(is_ord),
       base_cat, edge_ind, scale
     )$value
@@ -31,7 +31,7 @@ mixed_fd_gradient = function(params, x, y, num_cats, is_ord, base_cat,
 
 mixed_check_gradient = function(params, x, y, num_cats, is_ord, base_cat,
                                 edge_ind, scale, eps = 1e-5) {
-  res = mixed_test_logp_and_gradient(
+  res = test_mixed_logp_and_gradient(
     params, x, y, num_cats, as.integer(is_ord),
     base_cat, edge_ind, scale
   )

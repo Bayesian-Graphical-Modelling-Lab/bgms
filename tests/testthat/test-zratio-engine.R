@@ -22,7 +22,7 @@ test_that("engine reproduces the reference log Z-ratios (all cells/variants)", {
           direct = addc13,
           clamp = addc23
         )
-        res = zratio_test_eval(
+        res = test_zratio_eval(
           g, edges, addc, cell$tg, cell$ihat, cell$ghat, cell$wt, cell$psi0
         )
         # The OLS correction slots (addc[6..22]) are inert: the engine reads
@@ -106,17 +106,17 @@ test_that("engine invariants: state-invariance, isolated edge, precompute", {
   g_on[1, 2] = g_on[2, 1] = 1L
   g_off = g
   g_off[1, 2] = g_off[2, 1] = 0L
-  r_on = zratio_test_eval(
+  r_on = test_zratio_eval(
     g_on, edges, cell$addc6, cell$tg, cell$ihat, cell$ghat, cell$wt, cell$psi0
   )
-  r_off = zratio_test_eval(
+  r_off = test_zratio_eval(
     g_off, edges, cell$addc6, cell$tg, cell$ihat, cell$ghat, cell$wt, cell$psi0
   )
   expect_identical(r_on$log_zratio, r_off$log_zratio)
 
   # No mediating structure: the isolated-edge ratio psi0.
   g_empty = diag(1L, 10)
-  r_iso = zratio_test_eval(
+  r_iso = test_zratio_eval(
     g_empty, edges, cell$addc6, cell$tg, cell$ihat, cell$ghat, cell$wt,
     cell$psi0
   )
@@ -125,11 +125,11 @@ test_that("engine invariants: state-invariance, isolated edge, precompute", {
   # Preloading the count table removes every cache miss and preserves values.
   eu = which(upper.tri(g), arr.ind = TRUE)
   all_edges = cbind(eu[, 1], eu[, 2])
-  lazy = zratio_test_eval(
+  lazy = test_zratio_eval(
     g, all_edges, cell$addc6, cell$tg, cell$ihat, cell$ghat, cell$wt,
     cell$psi0
   )
-  pre = zratio_test_precompute(
+  pre = test_zratio_precompute(
     g, all_edges, cell$addc6, cell$tg, cell$ihat, cell$ghat, cell$wt,
     cell$psi0, 10L, 30L
   )

@@ -36,7 +36,7 @@ flat_surface = function(slope, size_hi = 20, i0 = -1, i0_2 = -5) {
 
 eval_at = function(surf, k) {
   zc = bgms:::zratio_constants(0.5 * log(12), 3)
-  bgms:::zratio_test_surface_eval(
+  bgms:::test_zratio_surface_eval(
     cn_block(k), 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     surf, zc$delta, zc$eta, FALSE, 1
   )
@@ -87,19 +87,19 @@ test_that("the extension beats the freeze against block-Gibbs gold", {
   expect_false(is.null(surf))
   k = 34L
   G = cn_block(k)
-  gold = bgms:::zratio_test_gold_moments(
+  gold = bgms:::test_zratio_gold_moments(
     G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     zc$delta, zc$eta, 2000L, 500L, 11L, FALSE, 1
   )
   expect_true(gold$valid)
 
-  ext = bgms:::zratio_test_surface_eval(
+  ext = bgms:::test_zratio_surface_eval(
     G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     surf, zc$delta, zc$eta, FALSE, 1
   )
   # The frozen arm: the same surface with the size hull pushed out of reach is
   # not available, so reproduce the freeze by evaluating at the hull edge.
-  frozen = bgms:::zratio_test_surface_eval(
+  frozen = bgms:::test_zratio_surface_eval(
     cn_block(as.integer(surf$cn$size_hi)), 1, 2,
     zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     surf, zc$delta, zc$eta, FALSE, 1

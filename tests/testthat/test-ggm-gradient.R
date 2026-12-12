@@ -34,8 +34,8 @@ fd_gradient = function(theta, suf_stat, n, edge_mat, pairwise_scale, eps = 1e-6)
     t_minus = theta
     t_plus[k] = t_plus[k] + eps
     t_minus[k] = t_minus[k] - eps
-    f_plus = ggm_test_logp_and_gradient(t_plus, suf_stat, n, edge_mat, pairwise_scale)$value
-    f_minus = ggm_test_logp_and_gradient(t_minus, suf_stat, n, edge_mat, pairwise_scale)$value
+    f_plus = test_ggm_logp_and_gradient(t_plus, suf_stat, n, edge_mat, pairwise_scale)$value
+    f_minus = test_ggm_logp_and_gradient(t_minus, suf_stat, n, edge_mat, pairwise_scale)$value
     g[k] = (f_plus - f_minus) / (2 * eps)
   }
   g
@@ -50,7 +50,7 @@ check_gradient = function(p, edge_mat, n = 200, seed = 1, pairwise_scale = 1,
   d = theta_dim(edge_mat)
   theta = rnorm(d, sd = 0.2)
 
-  ag = ggm_test_logp_and_gradient(theta, S, n, edge_mat, pairwise_scale)
+  ag = test_ggm_logp_and_gradient(theta, S, n, edge_mat, pairwise_scale)
   fd = fd_gradient(theta, S, n, edge_mat, pairwise_scale, eps = eps)
 
   denom = pmax(abs(ag$gradient), abs(fd), 1)
@@ -76,7 +76,7 @@ test_that("forward map produces valid upper-triangular Phi and symmetric K", {
   set.seed(42)
   theta = rnorm(d, sd = 0.3)
 
-  result = ggm_test_forward_map(theta, edge_mat)
+  result = test_ggm_forward_map(theta, edge_mat)
   Phi = result$Phi
   K = result$K
 
@@ -100,7 +100,7 @@ test_that("forward map enforces zero entries for excluded edges", {
   set.seed(42)
   theta = rnorm(d, sd = 0.3)
 
-  result = ggm_test_forward_map(theta, edge_mat)
+  result = test_ggm_forward_map(theta, edge_mat)
   K = result$K
 
   # K[2,4] and K[4,2] should be zero (1-based indexing)
@@ -123,7 +123,7 @@ test_that("Jacobian matches analytical formula for complete graph", {
   set.seed(42)
   theta = rnorm(d, sd = 0.3)
 
-  result = ggm_test_forward_map(theta, edge_mat)
+  result = test_ggm_forward_map(theta, edge_mat)
   psi = result$psi
 
   # For complete graph: log|det J| = p*log(2) + sum_q (2 + (p-q)) * psi_q

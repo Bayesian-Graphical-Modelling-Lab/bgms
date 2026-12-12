@@ -141,7 +141,7 @@ for(alpha in SHAPES) {
             ct = block_counts(G)
             s1 = ct$ncn * zc$addc[1] + ct$cne * zc$addc[3] + ct$bre * zc$addc[5]
             s2 = ct$ncn * zc$addc[2] + ct$cne * zc$addc[4] + ct$bre * zc$addc[6]
-            lz = bgms:::zratio_test_eval(
+            lz = bgms:::test_zratio_eval(
               G, matrix(c(1L, 2L), 1, 2), zc$addc, zc$tg, zc$ihat, zc$ghat,
               zc$wt, zc$psi0
             )$log_zratio[1]
@@ -197,7 +197,7 @@ pred = vapply(seq_len(nrow(live)), function(r) {
   # The additive branch replaces a non-positive S2 by kS2Floor = 1e-3 before
   # the saddle; it does not raise a small positive one.
   s2 = if(live$s2[r] <= 0) 1e-3 else live$s2[r]
-  log(bgms:::zratio_test_saddle(
+  log(bgms:::test_zratio_saddle(
     live$s1[r], s2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0
   ))
 }, 0.0)
@@ -246,7 +246,7 @@ for(alpha in SHAPES) {
       collapsed_k = integer(0)
       for(k in 3:80) {
         G = cn_block(k, 1.0, 101L)
-        lz = bgms:::zratio_test_eval(
+        lz = bgms:::test_zratio_eval(
           G, matrix(c(1L, 2L), 1, 2), zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt,
           zc$psi0
         )$log_zratio[1]

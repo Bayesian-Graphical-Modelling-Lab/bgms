@@ -44,7 +44,7 @@ test_that("the block reference is finite and lands near the deployed ratio", {
   edge = NULL
   for(i in seq_len(p - 1)) {
     for(j in (i + 1):p) {
-      r = bgms:::zratio_test_reference(
+      r = bgms:::test_zratio_reference(
         G, i, j, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
         delta, eta, 120L, 30L, 7L, FALSE
       )
@@ -57,7 +57,7 @@ test_that("the block reference is finite and lands near the deployed ratio", {
   }
   expect_false(is.null(edge))
 
-  r = bgms:::zratio_test_reference(
+  r = bgms:::test_zratio_reference(
     G, edge[1], edge[2], zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     delta, eta, 240L, 30L, 7L, FALSE
   )
@@ -83,11 +83,11 @@ test_that("the reference MCSE shrinks with the draw count", {
   diag(G) = 1L
 
   # A high-degree endpoint pair has an entangled block.
-  small = bgms:::zratio_test_reference(
+  small = bgms:::test_zratio_reference(
     G, 9, 10, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     delta, eta, 60L, 30L, 11L, FALSE
   )
-  large = bgms:::zratio_test_reference(
+  large = bgms:::test_zratio_reference(
     G, 9, 10, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     delta, eta, 960L, 30L, 11L, FALSE
   )

@@ -5,7 +5,7 @@
 # anchored range. The additive kernel it replaces is scored on the same blocks.
 #
 # Everything runs through the shipped code -- `zratio_build_surfaces` for the
-# build and the C++ `zratio_test_surface_eval` for the deploy -- so no part of
+# build and the C++ `test_zratio_surface_eval` for the deploy -- so no part of
 # the path being validated is reimplemented here. The only thing this script
 # overrides is the deployment fence, which is what the run exists to inform.
 #
@@ -137,13 +137,13 @@ for(alpha in shapes) {
         gm = gold$mean[gold$size == size]
         gsd = gold$sd[gold$size == size]
         errs = vapply(surfs, function(sf) {
-          sv = bgms:::zratio_test_surface_eval(
+          sv = bgms:::test_zratio_surface_eval(
             G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
             sf, zc$delta, zc$eta, FALSE, alpha
           )
           abs(sv$logR - gm)
         }, numeric(1))
-        add = bgms:::zratio_test_eval(
+        add = bgms:::test_zratio_eval(
           G, matrix(c(1, 2), 1, 2), zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt,
           zc$psi0
         )$log_zratio[1]

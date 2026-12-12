@@ -8,7 +8,7 @@
 # not a number.
 #
 #   Arm 1  DEPLOYMENT. The value a fit receives equals log(psi0) exactly. This
-#          goes through zratio_test_spec_eval, which builds the engine from the
+#          goes through test_zratio_spec_eval, which builds the engine from the
 #          same spec list the samplers consume, through the same reader. A
 #          component entry point cannot certify this: the previous deploy gate
 #          was wrong for an entire validation programme precisely because every
@@ -64,7 +64,7 @@ for(alpha in SHAPES) {
     for(fam in c("cn", "bip")) {
       for(size in c(10, 24, 42, 100)) {
         G = gold_block(fam, size)
-        r = bgms:::zratio_test_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
+        r = bgms:::test_zratio_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
         id_rows[[length(id_rows) + 1L]] = data.frame(
           alpha = alpha, eta = eta, family = fam, size = size,
           deployed = r$log_zratio[1], isolated = iso,
@@ -108,10 +108,10 @@ for(alpha in SHAPES) {
     for(r in seq_len(nrow(g))) {
       size = g$size[r]
       G = gold_block(fam, size)
-      dep = bgms:::zratio_test_spec_eval(
+      dep = bgms:::test_zratio_spec_eval(
         spec, G, matrix(c(1L, 2L), 1, 2)
       )$log_zratio[1]
-      add = bgms:::zratio_test_eval(
+      add = bgms:::test_zratio_eval(
         G, matrix(c(1L, 2L), 1, 2), zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt,
         zc$psi0
       )$log_zratio[1]

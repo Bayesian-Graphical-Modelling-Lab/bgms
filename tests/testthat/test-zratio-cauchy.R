@@ -128,7 +128,7 @@ test_that("Cauchy exact Monte-Carlo evaluation tracks the additive prediction", 
     # the deployed additive ratio is accurate here, so the reference must sit
     # near it. Exercises the omega-augmented sweep and the leg-dressed
     # endpoint transform under the Cauchy slab.
-    r = bgms:::zratio_test_reference(
+    r = bgms:::test_zratio_reference(
       G, 1L, 2L, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
       zc$delta, zc$eta, 600L, 50L, 42L, identical(slab, "cauchy")
     )

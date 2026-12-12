@@ -12,7 +12,7 @@
 # The flag crosses four layers: the R spec, the C++ spec reader, the engine's
 # hot path, and the chain runner's counter export. A flag set in one and ignored
 # in another is exactly how the earlier deploy gate failed, so the probes here
-# go through the DEPLOYED entry points -- zratio_test_spec_eval takes the same
+# go through the DEPLOYED entry points -- test_zratio_spec_eval takes the same
 # spec list the samplers take and builds the engine through the same reader, and
 # the fit probe takes a real chain -- rather than through a component API.
 
@@ -60,7 +60,7 @@ test_that("the deployed route serves the isolated-edge value past the shape rang
   for(fam in c("cn", "bip")) {
     for(size in c(4, 12, 30, 60)) {
       G = if(fam == "cn") cn_block(size) else bip_block(size)
-      r = bgms:::zratio_test_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
+      r = bgms:::test_zratio_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
       # Equality with the isolated-edge value, not mere difference from the
       # additive one: a route that merely differs is not the route that was
       # designed, and on a CN block the additive value happens to be 0.
@@ -83,7 +83,7 @@ test_that("the routing is the flag, not the shape: forcing it off restores the a
   spec = bgms:::zratio_spec_list(zc_hi, gauge_sweeps = 0L)
   spec$mediation_off = FALSE
   G = cn_block(12)
-  r = bgms:::zratio_test_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
+  r = bgms:::test_zratio_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
   expect_false(r$mediation_off)
   expect_equal(r$n_isolated, 0)
   expect_equal(r$n_add, 1)
@@ -123,8 +123,8 @@ test_that("the alpha = 1 spec route is bit-identical to the surface path", {
 
   for(size in c(6, 20)) {
     G = cn_block(size)
-    r_spec = bgms:::zratio_test_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
-    r_comp = bgms:::zratio_test_surface_eval(
+    r_spec = bgms:::test_zratio_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
+    r_comp = bgms:::test_zratio_surface_eval(
       G, 1, 2, zc_one$addc, zc_one$tg, zc_one$ihat, zc_one$ghat, zc_one$wt,
       zc_one$psi0, surf, zc_one$delta, zc_one$eta, FALSE, 1
     )
@@ -224,7 +224,7 @@ test_that("the collapse counter counts exactly the guard hits, and nothing else"
 
   collapsed = 0L
   for(size in 3:30) {
-    r = bgms:::zratio_test_spec_eval(spec, cn_block(size), matrix(c(1L, 2L), 1, 2))
+    r = bgms:::test_zratio_spec_eval(spec, cn_block(size), matrix(c(1L, 2L), 1, 2))
     hit = r$log_zratio[1] == 0
     collapsed = collapsed + as.integer(hit)
     expect_equal(
@@ -242,7 +242,7 @@ test_that("the collapse counter counts exactly the guard hits, and nothing else"
 
   # The reported size is the common-neighbour count, the scale the documented
   # boundary is quoted in.
-  big = bgms:::zratio_test_spec_eval(spec, cn_block(30), matrix(c(1L, 2L), 1, 2))
+  big = bgms:::test_zratio_spec_eval(spec, cn_block(30), matrix(c(1L, 2L), 1, 2))
   expect_equal(unname(big$max_collapse_size), 30)
 })
 
@@ -261,12 +261,12 @@ test_that("the surface and isolated-edge routes cannot contaminate the tally", {
   }
   surfaced = bgms:::zratio_spec_list(zc_one, gauge_sweeps = 0L)
   surfaced$surface = list(cn = mkfam(11), bip = mkfam(22))
-  r = bgms:::zratio_test_spec_eval(surfaced, cn_block(30), matrix(c(1L, 2L), 1, 2))
+  r = bgms:::test_zratio_spec_eval(surfaced, cn_block(30), matrix(c(1L, 2L), 1, 2))
   expect_equal(unname(r$n_collapsed), 0)
   expect_equal(unname(r$max_collapse_size), 0)
 
   routed = bgms:::zratio_spec_list(zc_hi, gauge_sweeps = 0L)
-  r2 = bgms:::zratio_test_spec_eval(routed, cn_block(30), matrix(c(1L, 2L), 1, 2))
+  r2 = bgms:::test_zratio_spec_eval(routed, cn_block(30), matrix(c(1L, 2L), 1, 2))
   expect_true(r2$mediation_off)
   expect_equal(unname(r2$n_collapsed), 0)
 })

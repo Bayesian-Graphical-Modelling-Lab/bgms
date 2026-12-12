@@ -163,11 +163,11 @@ fd_gradient_prior = function(theta, suf_stat, n, edge_mat,
     t_minus = theta
     t_plus[k] = t_plus[k] + eps
     t_minus[k] = t_minus[k] - eps
-    f_plus = ggm_test_logp_and_gradient_prior(
+    f_plus = test_ggm_logp_and_gradient_prior(
       t_plus, suf_stat, n, edge_mat,
       ipt, is, ia, ib, dpt, ds, dr
     )$value
-    f_minus = ggm_test_logp_and_gradient_prior(
+    f_minus = test_ggm_logp_and_gradient_prior(
       t_minus, suf_stat, n, edge_mat,
       ipt, is, ia, ib, dpt, ds, dr
     )$value
@@ -192,7 +192,7 @@ check_gradient_prior = function(p, edge_mat, n = 200, seed = 1,
   d = theta_dim(edge_mat)
   theta = rnorm(d, sd = 0.2)
 
-  ag = ggm_test_logp_and_gradient_prior(
+  ag = test_ggm_logp_and_gradient_prior(
     theta, S, n, edge_mat,
     interaction_prior_type, interaction_scale,
     interaction_alpha, interaction_beta,
@@ -290,13 +290,13 @@ mixed_fd_gradient_prior = function(params, x, y, num_cats, is_ord, base_cat,
     p_minus = params
     p_plus[k] = p_plus[k] + eps
     p_minus[k] = p_minus[k] - eps
-    fp = mixed_test_logp_and_gradient(
+    fp = test_mixed_logp_and_gradient(
       p_plus, x, y, num_cats, as.integer(is_ord),
       base_cat, edge_ind, scale,
       main_alpha, main_beta, ipt, tpt, ts,
       mpt, ms, dpt, dsh, dr
     )$value
-    fm = mixed_test_logp_and_gradient(
+    fm = test_mixed_logp_and_gradient(
       p_minus, x, y, num_cats, as.integer(is_ord),
       base_cat, edge_ind, scale,
       main_alpha, main_beta, ipt, tpt, ts,
@@ -326,7 +326,7 @@ test_that("Mixed MRF gradient correct with NormalPrior interactions", {
   set.seed(123)
   params = rnorm(n_main + n_pw + q + p * q + n_chol, sd = 0.3)
 
-  ag = mixed_test_logp_and_gradient(
+  ag = test_mixed_logp_and_gradient(
     params, x, y, num_cats, as.integer(is_ord),
     base_cat, edge_ind, 2.5,
     1.0, 1.0, "normal", "beta-prime", 1.0,
@@ -365,7 +365,7 @@ test_that("Mixed MRF gradient correct with Cauchy means + Gamma(2,1) diagonal", 
   set.seed(456)
   params = rnorm(n_main + n_pw + q + p * q + n_chol, sd = 0.3)
 
-  ag = mixed_test_logp_and_gradient(
+  ag = test_mixed_logp_and_gradient(
     params, x, y, num_cats, as.integer(is_ord),
     base_cat, edge_ind, 1.5,
     0.5, 0.5, "cauchy", "beta-prime", 1.0,
@@ -404,7 +404,7 @@ test_that("Mixed MRF gradient correct with Normal threshold + all non-default pr
   set.seed(789)
   params = rnorm(n_main + n_pw + q + p * q + n_chol, sd = 0.3)
 
-  ag = mixed_test_logp_and_gradient(
+  ag = test_mixed_logp_and_gradient(
     params, x, y, num_cats, as.integer(is_ord),
     base_cat, edge_ind, 1.0,
     1.0, 1.0, "normal", "normal", 2.0,

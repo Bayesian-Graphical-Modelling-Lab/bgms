@@ -1,5 +1,5 @@
-# End-to-end accuracy gate for the Option-B surface: build the absolute-moment
-# surface from real block-Gibbs anchors (zratio_build_surfaces) and check that its
+# End-to-end accuracy gate for the absolute-moment surface: build the surface
+# from real block-Gibbs anchors (zratio_build_surfaces) and check that its
 # deployed per-edge log-ratio tracks the per-component gold oracle far more
 # tightly than the additive kernel it replaces. This is the in-suite counterpart
 # of the release cert (which runs the same comparison at q = 50); here a small
@@ -61,15 +61,15 @@ test_that("the built surface tracks the gold oracle far tighter than additive", 
   surf = normal_surface(10L)
   expect_false(is.null(surf))
 
-  sv = zratio_test_surface_eval(
+  sv = test_zratio_surface_eval(
     G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     surf, zc$delta, zc$eta, FALSE, 1
   )
-  gold = zratio_test_gold_moments(
+  gold = test_zratio_gold_moments(
     G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     zc$delta, zc$eta, 5000L, 1000L, 11L, FALSE, 1
   )
-  add = zratio_test_eval(
+  add = test_zratio_eval(
     G, matrix(c(1, 2), 1, 2), zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0
   )$log_zratio[1]
 
@@ -113,7 +113,7 @@ test_that("the deployed route serves the surface at a non-unit shape", {
     zc = bgms:::zratio_constants(0.5 * log(12), 2, alpha = alpha)
     surf = bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 1L)
     expect_false(is.null(surf), label = paste("surface built at shape", alpha))
-    res = zratio_test_surface_eval(
+    res = test_zratio_surface_eval(
       G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
       surf, zc$delta, zc$eta, FALSE, alpha
     )
@@ -388,12 +388,12 @@ test_that("the Cauchy slab builds and deploys its own surface cell", {
     ei(2, v)
   }
   for(a in 3:9) for(b in (a + 1):10) ei(a, b)
-  sv = zratio_test_surface_eval(
+  sv = test_zratio_surface_eval(
     G, 1, 2, zc_c$addc, zc_c$tg, zc_c$ihat, zc_c$ghat, zc_c$wt, zc_c$psi0,
     s_c, zc_c$delta, zc_c$eta, TRUE, 1
   )
   gold = vapply(c(7L, 11L, 21L), function(sd) {
-    zratio_test_gold_moments(
+    test_zratio_gold_moments(
       G, 1, 2, zc_c$addc, zc_c$tg, zc_c$ihat, zc_c$ghat, zc_c$wt, zc_c$psi0,
       zc_c$delta, zc_c$eta, 5000L, 1000L, sd, TRUE, 1
     )$logR
