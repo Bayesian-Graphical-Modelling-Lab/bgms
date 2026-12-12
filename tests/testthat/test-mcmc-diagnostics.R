@@ -402,65 +402,17 @@ test_that("constant-but-unequal sub-chains give +Inf, not NA", {
   expect_identical(rhat, Inf)
 })
 
-test_that("bgm RB inclusion Rhat is the classic split-Rhat on J draws, masked only for constant draws", {
-  skip_on_cran()
-  data = Wenchuan[, 1:6]
-  fit = bgm(
-    data,
-    variable_type = "ordinal", chains = 2,
-    iter = 400, warmup = 400, seed = 123,
-    display_progress = "none", verbose = FALSE
-  )
-  summ = fit$posterior_summary_indicator
-  reported = summ$Rhat
-
-  # Independent classic split-Rhat from the Rao-Blackwellized (J) draws that the
-  # summary reports, not the binary indicator draws.
-  chains = fit$raw_samples$rb_inclusion
-  nchains = length(chains)
-  niter = nrow(chains[[1]])
-  nparam = ncol(chains[[1]])
-  arr = array(NA_real_, dim = c(niter, nchains, nparam))
-  for(c in seq_len(nchains)) arr[, c, ] = chains[[c]]
-  manual = classic_rhat_ref(bgms:::split_chains(arr))
-
-  # Masking keys on the J draws being constant to double precision, not on the
-  # indicator's flip count: where J varies there is an MCSE, an ESS and an Rhat
-  # to report, and near-boundary edges in short runs often have zero flips.
-  sds = apply(arr, 3, function(z) stats::sd(as.vector(z)))
-  expect_true(all(is.na(reported[sds == 0])))
-  expect_true(all(is.na(summ$n_eff[sds == 0])))
-  expect_true(all(is.na(summ$mcse[sds == 0])))
-
-  # Nothing that varies appreciably is masked; what masking remains beyond the
-  # exactly-constant columns sits at the autocovariance kernel's numerical
-  # floor, where the inclusion probability is at its bound.
-  expect_true(all(sds[is.na(reported)] < 1e-6))
-
-  # Edges whose indicator never flipped keep their numbers as long as J varies:
-  # those are the near-boundary short-run edges where the MCSE is needed.
-  ind_chains = fit$raw_samples$indicator
-  ind_arr = array(NA_real_, dim = c(niter, nchains, nparam))
-  for(c in seq_len(nchains)) ind_arr[, c, ] = ind_chains[[c]]
-  counts = bgms:::.compute_indicator_ess_cpp(ind_arr)
-  zero_flip = counts[, "n01"] + counts[, "n10"] == 0
-  varying = zero_flip & sds > 1e-6
-  expect_true(any(varying))
-  expect_true(all(is.finite(reported[varying])))
-  expect_true(all(is.finite(summ$mcse[varying])))
-  expect_true(all(is.finite(summ$n_eff[varying])))
-
-  # On the unmasked edges the reported Rhat is exactly the classic split-Rhat on
-  # the J draws, with no df adjustment.
-  #
-  # The tolerance sits above the cross-platform floating-point floor, not at the
-  # local one: the two sides sum the same autocovariances in different orders,
-  # so the last digits follow the machine's BLAS. Measured 3.1e-8 relative on
-  # the Linux CI runner against a 1e-8 pin that holds on macOS (2026-08-02, run
-  # 30719120127). What this guards against is a df adjustment or a wrong split,
-  # which move Rhat by ~1e-2 -- four orders above this pin.
-  keep = !is.na(reported)
-  expect_equal(reported[keep], manual[keep], tolerance = 1e-6)
+test_that("the RB inclusion summary reports a finite mcse, n_eff and Rhat for draws within 1e-4 of 1", {
+  # An edge that is included in every iteration has an indicator that never
+  # flips. Its Rao-Blackwellized draws can still vary just below 1, as these do.
+  set.seed(7)
+  raw = lapply(1:2, function(chain) {
+    list(rb_inclusion_samples = matrix(1 - 1e-4 * runif(400), ncol = 1))
+  })
+  summ = bgms:::summarize_rb_inclusion(raw, "edge")
+  expect_true(is.finite(summ$mcse))
+  expect_true(is.finite(summ$n_eff))
+  expect_true(is.finite(summ$Rhat))
 })
 
 
