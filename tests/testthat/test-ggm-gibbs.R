@@ -3,7 +3,7 @@
 # (update_method = "gibbs", fixed graph).
 #
 # Two kinds of checks:
-#   1. Closed-form anchors. The C++ entry ggm_test_gibbs_sweep drives the row
+#   1. Closed-form anchors. The C++ entry test_ggm_gibbs_sweep drives the row
 #      sweep directly. On an empty graph at n = 0 every row collapses to its
 #      diagonal, whose marginal is a known Gamma, so the draw is checked against
 #      that Gamma. This also exercises the Gamma(shape != 1) independent-MH,
@@ -39,7 +39,7 @@ test_that("row sweep draws K_ii from Gamma(1, rate/2) on an empty graph at n = 0
   beta0 = 2.0
   n_sweeps = 5000L
 
-  out = ggm_test_gibbs_sweep(
+  out = test_ggm_gibbs_sweep(
     suf_stat = S, n = 0L, edge_indicators = edges,
     pairwise_scale = 1.0, gamma_shape = 1.0, gamma_rate = beta0,
     n_sweeps = n_sweeps, seed = 42L
@@ -73,7 +73,7 @@ test_that("Gamma shape != 1 targets Gamma(shape, rate/2) via the independent-MH"
   beta0 = 2.0
   n_sweeps = 8000L
 
-  out = ggm_test_gibbs_sweep(
+  out = test_ggm_gibbs_sweep(
     suf_stat = S, n = 0L, edge_indicators = edges,
     pairwise_scale = 1.0, gamma_shape = alpha, gamma_rate = beta0,
     n_sweeps = n_sweeps, seed = 7L

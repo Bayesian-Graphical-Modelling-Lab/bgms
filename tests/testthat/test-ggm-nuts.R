@@ -289,10 +289,10 @@ fd_gradient_local = function(theta, suf_stat, n, edge_mat, pairwise_scale,
     t_minus = theta
     t_plus[k] = t_plus[k] + eps
     t_minus[k] = t_minus[k] - eps
-    f_plus = ggm_test_logp_and_gradient(
+    f_plus = test_ggm_logp_and_gradient(
       t_plus, suf_stat, n, edge_mat, pairwise_scale
     )$value
-    f_minus = ggm_test_logp_and_gradient(
+    f_minus = test_ggm_logp_and_gradient(
       t_minus, suf_stat, n, edge_mat, pairwise_scale
     )$value
     g[k] = (f_plus - f_minus) / (2 * eps)
@@ -322,7 +322,7 @@ test_that("gradient is accurate near the PD boundary", {
   # Make them small but positive to be near the boundary
   theta[1:p] = runif(p, min = 0.05, max = 0.15)
 
-  ag = ggm_test_logp_and_gradient(theta, S, 200, edge_mat, 1.0)
+  ag = test_ggm_logp_and_gradient(theta, S, 200, edge_mat, 1.0)
   fd = fd_gradient_local(theta, S, 200, edge_mat, 1.0, eps = 1e-6)
 
   denom = pmax(abs(ag$gradient), abs(fd), 1)
@@ -350,7 +350,7 @@ test_that("gradient is accurate with sparse graph near PD boundary", {
   theta = rnorm(d, sd = 0.1)
   theta[1:p] = runif(p, min = 0.05, max = 0.15)
 
-  ag = ggm_test_logp_and_gradient(theta, S, 300, edge_mat, 1.0)
+  ag = test_ggm_logp_and_gradient(theta, S, 300, edge_mat, 1.0)
   fd = fd_gradient_local(theta, S, 300, edge_mat, 1.0, eps = 1e-6)
 
   denom = pmax(abs(ag$gradient), abs(fd), 1)

@@ -26,13 +26,12 @@
 # boundary and return spuriously sparse graphs; the true d(theta) is monotone
 # increasing, so isotonic regression repairs those dips before the logs.
 #
-# This table serves the joint spec only and is theta-dependent by nature:
-# C(theta) = E[Z(Gamma) | theta] is a property of the graph law at a given
-# inclusion probability. The hierarchical spec's Option-B absolute-moment
-# surface corrects a different quantity -- the per-edge normalizer *ratio* of a
-# single toggle, which is theta-free -- and so does not and cannot replace this
-# table. Both corrections coexist: the surface on the hierarchical route, this
-# table on the joint route.
+# This table serves the joint spec only, and it depends on theta. C(theta) =
+# E[Z(Gamma) | theta] is a property of the graph law at a given inclusion
+# probability. The hierarchical spec's absolute-moment surface corrects a
+# different quantity, the per-edge normalizer *ratio* of a single toggle, which
+# does not depend on theta. It therefore cannot replace this table. The surface
+# is used on the hierarchical route and this table on the joint route.
 # ==============================================================================
 
 

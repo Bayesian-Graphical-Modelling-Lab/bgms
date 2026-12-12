@@ -42,7 +42,7 @@ for(alpha in SHAPES) {
   for(fam in c("cn", "bip")) {
     for(size in c(10, 24, 42)) {
       G = gold_block(fam, size)
-      r = bgms:::zratio_test_surface_eval(
+      r = bgms:::test_zratio_surface_eval(
         G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
         surf, zc$delta, zc$eta, FALSE, alpha
       )
@@ -80,11 +80,11 @@ for(alpha in SHAPES) {
   g = gold_bank(zc, cell, "cn", 42, gb$s, gb$b, gb$sd, verbose = FALSE,
                 cores = cores)
   G = gold_block("cn", 42)
-  r = bgms:::zratio_test_surface_eval(
+  r = bgms:::test_zratio_surface_eval(
     G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     surf, zc$delta, zc$eta, FALSE, alpha
   )
-  add = bgms:::zratio_test_eval(
+  add = bgms:::test_zratio_eval(
     G, matrix(c(1, 2), 1, 2), zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0
   )$log_zratio[1]
   spot_rows[[length(spot_rows) + 1L]] = data.frame(

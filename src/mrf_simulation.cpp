@@ -296,7 +296,7 @@ arma::mat simulate_ggm(
 
 
 // ============================================================================
-//   R Interface for GGM Simulation (standalone simulate_ggm)
+//   R Interface for GGM Simulation (called by simulate_mrf())
 // ============================================================================
 
 // R-callable wrapper for single GGM simulation. Takes the number of

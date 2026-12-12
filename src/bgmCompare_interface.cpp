@@ -52,36 +52,17 @@ struct bgmCompareChainResult {
 //  - Store results into the shared `results` vector at the chain index.
 //
 // Inputs (stored as const references or values):
-//  - observations_master: Input observation matrix (persons × variables).
-//  - num_groups: Number of groups.
-//  - counts_per_category_master: Group-level category counts.
-//  - blume_capel_stats_master: Group-level Blume–Capel sufficient statistics.
-//  - pairwise_stats_master: Group-level pairwise sufficient statistics.
-//  - num_categories: Number of categories per variable.
-//  - main_alpha, main_beta: Hyperparameters for Beta priors on main effects.
-//  - pairwise_scale: Scale for Cauchy prior on baseline pairwise effects.
-//  - difference_scale: Scale of the prior on group differences.
-//  - difference_prior_type_str: Family of that prior ("cauchy" or "normal").
-//  - difference_selection_alpha, difference_selection_beta: Hyperparameters for difference-selection prior.
-//  - difference_prior: Choice of prior distribution for group differences.
-//  - iter, warmup: Iteration counts.
-//  - na_impute: If true, perform missing data imputation.
-//  - missing_data_indices: Indices of missing observations.
-//  - is_ordinal_variable: Indicator (1 = ordinal, 0 = Blume–Capel).
-//  - baseline_category: Reference categories for Blume–Capel variables.
-//  - difference_selection: If true, perform difference selection updates.
-//  - main_effect_indices: Index ranges for main effects.
-//  - pairwise_effect_indices: Index ranges for pairwise effects.
-//  - target_accept: Target acceptance rate for adaptive methods.
-//  - nuts_max_depth: Maximum tree depth for NUTS.
-//  - learn_mass_matrix: If true, adapt mass matrix during warmup.
-//  - projection: Group projection matrix.
-//  - group_membership: Group assignment for each observation.
-//  - group_indices: Row ranges [start,end] for each group in observations.
-//  - interaction_index_matrix: Lookup table of variable pairs.
-//  - inclusion_probability_master: Prior inclusion probabilities for pairwise effects.
+//  - Data, settings and index tables passed on from run_bgmCompare_parallel(),
+//    described in the comment above that function. The members with the suffix
+//    `_master` are copied per chain.
+//  - difference_prior_type: Name of the prior on the difference indicators
+//    ("Bernoulli", "Beta-Bernoulli" or "Stochastic-Block").
 //  - chain_rngs: Pre-initialized RNG engines (one per chain).
-//  - update_method: Sampler type ("adaptive-metropolis", "nuts").
+//  - update_method: Sampler type, as an enum value.
+//  - pm: Progress manager shared by the chains.
+//  - interaction_prior, difference_prior, threshold_prior: Priors on baseline
+//    pairwise effects, group differences and main effects.
+//  - difference_edge_prior_template: Prior on the difference indicators, cloned per chain.
 //
 // Output:
 //  - results: Vector of `bgmCompareChainResult` objects, one per chain, filled in place.
@@ -302,12 +283,13 @@ struct GibbsCompareChainRunner : public Worker {
 //  - blume_capel_stats: Group-level sufficient statistics (for Blume–Capel variables).
 //  - pairwise_stats: Group-level pairwise sufficient statistics.
 //  - num_categories: Number of categories per variable.
-//  - main_alpha, main_beta: Hyperparameters for Beta priors on main effects.
-//  - pairwise_scale: Scale for Cauchy prior on baseline pairwise effects.
+//  - main_alpha, main_beta: Shape parameters of the prior on main effects when its family is "beta-prime".
+//  - pairwise_scale: Scale of the prior on baseline pairwise effects.
 //  - difference_scale: Scale of the prior on group differences.
 //  - difference_prior_type_str: Family of that prior ("cauchy" or "normal").
 //  - difference_selection_alpha, difference_selection_beta: Hyperparameters for difference-selection prior.
-//  - difference_prior: Choice of prior distribution for group differences.
+//  - difference_prior: Name of the prior on the difference indicators
+//    ("Bernoulli", "Beta-Bernoulli" or "Stochastic-Block").
 //  - iter: Number of post-warmup iterations to draw.
 //  - warmup: Number of warmup iterations.
 //  - na_impute: If true, perform missing data imputation during sampling.
@@ -334,18 +316,22 @@ struct GibbsCompareChainRunner : public Worker {
 //
 // Returns:
 //  - Rcpp::List of length `num_chains`, where each element is either:
-//    * An error record (fields: "error", "chain_id"), if the chain failed.
+//    * An error record (fields: "error", "chain_id", "userInterrupt"), if the chain failed.
 //    * A result list containing:
 //        - "main_samples": Posterior samples of main effects.
 //        - "pairwise_samples": Posterior samples of pairwise effects.
-//        - "treedepth__", "divergent__", "energy__": NUTS diagnostics.
-//        - "indicator_samples": Inclusion indicators (if selection was enabled).
+//        - "treedepth__", "divergent__", "energy__", "accept_prob__": NUTS diagnostics.
+//        - "indicator_samples", "rb_inclusion_samples", "rb_counts": Inclusion indicators,
+//          Rao-Blackwellized inclusion draws, and the accumulators for the
+//          Rao-Blackwellized odds (if selection was enabled).
+//        - "allocation_samples": Cluster allocations (Stochastic-Block prior only).
 //        - "chain_id": Identifier of the chain.
+//        - "userInterrupt": True if the user interrupted the chain.
 //
 // Notes:
 //  - Parallel execution is controlled by TBB; `nThreads` limits concurrency.
-//  - Each chain gets its own RNG stream, initialized as `seed + chain_id`.
-//  - This function is called by the exported R function `bgmCompare()`.
+//  - Each chain gets its own RNG stream, initialized as `seed + chain_id - 1`.
+//  - This function is called by `run_sampler_compare()` in R/run_sampler.R.
 // [[Rcpp::export]]
 Rcpp::List run_bgmCompare_parallel(
     const arma::imat& observations,
@@ -424,7 +410,8 @@ Rcpp::List run_bgmCompare_parallel(
     difference_edge_prior = std::make_unique<BernoulliEdgePrior>();
   }
 
-  // only used to determine the total no. warmup iterations, a bit hacky
+  // The progress bar's total number of warmup iterations is read from a second
+  // WarmupSchedule, built with the same arguments as the one inside each chain.
   WarmupSchedule warmup_schedule_temp(warmup, difference_selection, (update_method_enum != adaptive_metropolis));
   int total_warmup = warmup_schedule_temp.total_warmup;
   ProgressManager pm(num_chains, iter, total_warmup, 50, progress_type, true, progress_callback);

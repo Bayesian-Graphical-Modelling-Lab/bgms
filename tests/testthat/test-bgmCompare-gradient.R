@@ -3,8 +3,8 @@
 #
 # The compare path had no [[Rcpp::export]] at all, so its log-posterior could
 # not be called from R and could not be checked against anything.
-# bgmCompare_test_logp_and_gradient() exposes it, mirroring
-# ggm_test_logp_and_gradient() and mixed_test_logp_and_gradient().
+# test_bgmCompare_logp_and_gradient() exposes it, mirroring
+# test_ggm_logp_and_gradient() and test_mixed_logp_and_gradient().
 #
 # Two independent checks:
 #   (a) the VALUE against a from-scratch R implementation of the multi-group
@@ -100,7 +100,7 @@ compare_setup = function(x, group, num_categories, inclusion_indicator = NULL) {
 }
 
 compare_call = function(params, s, ...) {
-  bgmCompare_test_logp_and_gradient(
+  test_bgmCompare_logp_and_gradient(
     params, s$observations, s$group_indices, s$num_groups,
     s$counts_per_category, s$blume_capel_stats, s$pairwise_stats,
     s$num_categories, s$is_ordinal_variable, s$baseline_category,

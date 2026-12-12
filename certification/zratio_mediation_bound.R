@@ -114,7 +114,7 @@ for(eta in ETAS) {
   iso = log(zc$psi0)
   for(frac in c(1, 0.5)) {
     G = if(frac == 1) gold_block("cn", 42) else thin_cn(42, frac, 31L)
-    g = bgms:::zratio_test_gold_moments(
+    g = bgms:::test_zratio_gold_moments(
       G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
       zc$delta, zc$eta, 4000L, 500L, 4L, FALSE, 10
     )

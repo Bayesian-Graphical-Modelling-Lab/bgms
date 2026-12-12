@@ -36,7 +36,7 @@ mixed_theta_fd_check = function(G, X, Y, num_categories, is_ord, baseline,
   dim = mixed_theta_dim(G, num_categories, p, q)
   theta = rnorm(dim, 0, 0.3)
   f = function(th) {
-    mixed_test_logp_and_gradient(
+    test_mixed_logp_and_gradient(
       th, X, Y, num_categories, is_ord, baseline, G, 2.5
     )
   }
@@ -127,7 +127,7 @@ test_that("reduced dimension drops excluded edges from the parameter vector", {
 
   # The reduced vector is accepted; a dense-length vector is not.
   theta = rnorm(dim_sparse, 0, 0.2)
-  res = mixed_test_logp_and_gradient(
+  res = test_mixed_logp_and_gradient(
     theta, X, Y, num_categories, rep(1L, p), rep(0L, p), G_sparse, 2.5
   )
   expect_true(is.finite(res$value))

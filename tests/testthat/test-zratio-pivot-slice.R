@@ -31,7 +31,7 @@ dense_block = function(q) {
 
 oracle = function(g, alpha, sweeps, burn, seed, delta = 0.5 * log(12), eta = 2) {
   zc = bgms:::zratio_constants(delta, eta, alpha = alpha)
-  zratio_test_gold_moments(
+  test_zratio_gold_moments(
     g, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     zc$delta, zc$eta, as.integer(sweeps), as.integer(burn), as.integer(seed),
     FALSE, alpha

@@ -1,4 +1,4 @@
-# Option-B absolute-moment surfaces for the hierarchical-spec Z-ratio engine.
+# Absolute-moment surfaces for the hierarchical-spec Z-ratio engine.
 #
 # One theta-independent smooth surface per family (common-neighbour cluster and
 # bipartite bridge) predicts the absolute per-component log-S1 and log-S2 from
@@ -664,11 +664,11 @@ zratio_spec_list = function(zc, gauge_sweeps) {
   )
 }
 
-# Build the Option-B surface for cell `zc`, sized on `size` variables, and, on a
-# successful build, attach it to the `zratio` spec; otherwise keep whatever
-# route the spec already carries -- isolated-edge past the validated shape
-# range, additive elsewhere -- and message the reason when `verbose`. The same
-# flag governs the build's own announcement.
+# Build the absolute-moment surface for cell `zc`, sized on `size` variables.
+# On a successful build, attach it to the `zratio` spec. Otherwise keep the
+# route the spec already carries (isolated-edge past the validated shape range,
+# additive elsewhere) and message the reason when `verbose`. The same flag
+# governs the build's own announcement.
 # Centralizes the size cap, cores policy, and fence message the GGM, mixed, and
 # prior sampler paths share. Returns the (possibly surface-carrying) `zratio`
 # list.

@@ -1,8 +1,8 @@
-# Option-B absolute-moment surface deploy in the Z-ratio engine: mediating-block
+# Absolute-moment surface deploy in the Z-ratio engine: mediating-block
 # decomposition into disjoint CN clusters + bipartite bridge structures,
 # per-component raw-poly surface evaluation (or additive below size_min), the
 # summed two-moment saddle, and the alpha != 1 slab-family fence. The surface is
-# SYNTHETIC (fixed coefficients), isolating the C++ deploy from any Monte-Carlo
+# synthetic (fixed coefficients), isolating the C++ deploy from any Monte-Carlo
 # build. Decomposition/eval are checked against an independent R reimplementation
 # on hand-built blocks with a known component structure.
 
@@ -62,7 +62,7 @@ make_graph1 = function() {
 }
 
 surf_eval = function(G, i, j, surf, alpha = 1) {
-  zratio_test_surface_eval(
+  test_zratio_surface_eval(
     G, i, j, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     surf, zc$delta, zc$eta,
     slab_cauchy = FALSE, alpha = alpha
@@ -100,7 +100,7 @@ test_that("per-component moments match the raw-poly surface, summed logR matches
   # summed moments + saddle
   S1 = s1_cn + s1_bp
   S2 = s2_cn + s2_bp
-  ratio = zratio_test_saddle(S1, S2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0)
+  ratio = test_zratio_saddle(S1, S2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0)
   expect_equal(r$S1, S1, tolerance = 1e-12)
   expect_equal(r$S2, S2, tolerance = 1e-12)
   expect_equal(r$logR, log(ratio), tolerance = 1e-12)
@@ -163,11 +163,11 @@ test_that("gold reference collapses to additive when every component is trivial"
   }
   for(e in list(c(1, 3), c(2, 3), c(1, 4), c(2, 4), c(3, 4))) ei(e[1], e[2])
   for(e in list(c(1, 5), c(2, 6), c(5, 6))) ei(e[1], e[2])
-  gold = zratio_test_gold_moments(
+  gold = test_zratio_gold_moments(
     G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     zc$delta, zc$eta, 1000L, 200L, 1L, FALSE, 1
   )
-  addl = zratio_test_eval(
+  addl = test_zratio_eval(
     G, matrix(c(1, 2), 1, 2), zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0
   )$log_zratio[1]
   surf = surf_eval(G, 1, 2, surface)
@@ -177,7 +177,7 @@ test_that("gold reference collapses to additive when every component is trivial"
 })
 
 test_that("gold reference is finite on a non-trivial block", {
-  r = zratio_test_gold_moments(
+  r = test_zratio_gold_moments(
     make_graph1(), 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     zc$delta, zc$eta, 800L, 150L, 7L, FALSE, 1
   )
@@ -227,7 +227,7 @@ test_that("the extrapolation counter fires only beyond the trained hull", {
   run = function(G) {
     ed = which(upper.tri(G) & G == 1, arr.ind = TRUE)
     storage.mode(ed) = "integer"
-    zratio_test_surface_batch(
+    test_zratio_surface_batch(
       G, ed, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt,
       zc$psi0, surface, zc$delta, zc$eta, FALSE, 1
     )
