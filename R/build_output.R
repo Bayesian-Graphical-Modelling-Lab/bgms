@@ -151,11 +151,9 @@ build_output_bgm = function(spec, raw) {
     if(!is.null(chain$inclusion_parameter_samples)) {
       res$inclusion_parameter = as.numeric(chain$inclusion_parameter_samples)
     }
-    if(model_type != "mixed_mrf") {
-      # Final NUTS step size and diagonal metric, for warm-starting a refit.
-      res$step_size = if(is.null(chain$step_size)) NA_real_ else as.numeric(chain$step_size)
-      res$inv_mass = if(is.null(chain$inv_mass)) NULL else as.numeric(chain$inv_mass)
-    }
+    # Final NUTS step size and diagonal metric, for warm-starting a refit.
+    res$step_size = if(is.null(chain$step_size)) NA_real_ else as.numeric(chain$step_size)
+    res$inv_mass = if(is.null(chain$inv_mass)) NULL else as.numeric(chain$inv_mass)
     # summarize_nuts_diagnostics() and summarize_am_diagnostics() read the
     # traces under these names.
     if(!is.null(chain$treedepth)) res[["treedepth__"]] = chain$treedepth
@@ -236,17 +234,15 @@ build_output_bgm = function(spec, raw) {
     }
   }
 
-  if(model_type != "mixed_mrf") {
-    # Per-chain final NUTS step size (NA for non-NUTS runs) and diagonal metric
-    # (absent for non-NUTS runs), retained on the fit so a refit can warm-start
-    # them. Not user-facing.
-    results$refit_step_sizes = vapply(
-      raw, function(ch) if(is.null(ch$step_size)) NA_real_ else ch$step_size,
-      numeric(1)
-    )
-    if(!is.null(raw[[1]]$inv_mass)) {
-      results$refit_inv_mass = lapply(raw, `[[`, "inv_mass")
-    }
+  # Per-chain final NUTS step size (NA for non-NUTS runs) and diagonal metric
+  # (absent for non-NUTS runs), retained on the fit so a refit can warm-start
+  # them. Not user-facing.
+  results$refit_step_sizes = vapply(
+    raw, function(ch) if(is.null(ch$step_size)) NA_real_ else ch$step_size,
+    numeric(1)
+  )
+  if(!is.null(raw[[1]]$inv_mass)) {
+    results$refit_inv_mass = lapply(raw, `[[`, "inv_mass")
   }
 
   # --- Posterior means: main effects, associations, residual variance ---------
