@@ -584,3 +584,40 @@ arma::vec inv_mass_active(
 
   return active_inv_diag;
 }
+
+
+
+// Computes the sufficient statistics of each group from the group-sorted
+// observations.
+void compute_sufficient_statistics_bgmcompare(
+    const arma::imat& observations,
+    const arma::imat& group_indices,
+    const arma::ivec& num_categories,
+    const arma::uvec& is_ordinal_variable,
+    std::vector<arma::imat>& counts_per_category,
+    std::vector<arma::imat>& blume_capel_stats,
+    std::vector<arma::mat>& pairwise_stats
+) {
+  const int num_groups = group_indices.n_rows;
+  const int num_variables = observations.n_cols;
+  counts_per_category.resize(num_groups);
+  blume_capel_stats.resize(num_groups);
+  pairwise_stats.resize(num_groups);
+  for (int g = 0; g < num_groups; g++) {
+    const arma::imat obs = observations.rows(group_indices(g, 0), group_indices(g, 1));
+    counts_per_category[g].zeros(num_categories.max(), num_variables);
+    blume_capel_stats[g].zeros(2, num_variables);
+    for (int v = 0; v < num_variables; v++) {
+      if (is_ordinal_variable(v)) {
+        for (arma::uword i = 0; i < obs.n_rows; i++) {
+          if (obs(i, v) > 0) counts_per_category[g](obs(i, v) - 1, v)++;
+        }
+      } else {
+        blume_capel_stats[g](0, v) = arma::accu(obs.col(v));
+        blume_capel_stats[g](1, v) = arma::accu(arma::square(obs.col(v)));
+      }
+    }
+    const arma::mat obs_double = arma::conv_to<arma::mat>::from(obs);
+    pairwise_stats[g] = obs_double.t() * obs_double;
+  }
+}

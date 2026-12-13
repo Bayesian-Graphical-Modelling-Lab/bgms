@@ -634,8 +634,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // test_bgmCompare_logp_and_gradient
-Rcpp::List test_bgmCompare_logp_and_gradient(const arma::vec& params, const arma::imat& observations, const arma::imat& group_indices, int num_groups, const std::vector<arma::imat>& counts_per_category, const std::vector<arma::imat>& blume_capel_stats, const std::vector<arma::mat>& pairwise_stats, const arma::ivec& num_categories, const arma::uvec& is_ordinal_variable, const arma::ivec& baseline_category, const arma::imat& main_effect_indices, const arma::imat& pairwise_effect_indices, const arma::imat& inclusion_indicator, const arma::mat& projection, double pairwise_scale, double difference_scale, double main_alpha, double main_beta, std::string interaction_prior_type, std::string difference_prior_type, std::string threshold_prior_type, double threshold_scale);
-RcppExport SEXP _bgms_test_bgmCompare_logp_and_gradient(SEXP paramsSEXP, SEXP observationsSEXP, SEXP group_indicesSEXP, SEXP num_groupsSEXP, SEXP counts_per_categorySEXP, SEXP blume_capel_statsSEXP, SEXP pairwise_statsSEXP, SEXP num_categoriesSEXP, SEXP is_ordinal_variableSEXP, SEXP baseline_categorySEXP, SEXP main_effect_indicesSEXP, SEXP pairwise_effect_indicesSEXP, SEXP inclusion_indicatorSEXP, SEXP projectionSEXP, SEXP pairwise_scaleSEXP, SEXP difference_scaleSEXP, SEXP main_alphaSEXP, SEXP main_betaSEXP, SEXP interaction_prior_typeSEXP, SEXP difference_prior_typeSEXP, SEXP threshold_prior_typeSEXP, SEXP threshold_scaleSEXP) {
+Rcpp::List test_bgmCompare_logp_and_gradient(const arma::vec& params, const arma::imat& observations, const arma::imat& group_indices, int num_groups, const arma::ivec& num_categories, const arma::uvec& is_ordinal_variable, const arma::ivec& baseline_category, const arma::imat& main_effect_indices, const arma::imat& pairwise_effect_indices, const arma::imat& inclusion_indicator, const arma::mat& projection, double pairwise_scale, double difference_scale, double main_alpha, double main_beta, std::string interaction_prior_type, std::string difference_prior_type, std::string threshold_prior_type, double threshold_scale);
+RcppExport SEXP _bgms_test_bgmCompare_logp_and_gradient(SEXP paramsSEXP, SEXP observationsSEXP, SEXP group_indicesSEXP, SEXP num_groupsSEXP, SEXP num_categoriesSEXP, SEXP is_ordinal_variableSEXP, SEXP baseline_categorySEXP, SEXP main_effect_indicesSEXP, SEXP pairwise_effect_indicesSEXP, SEXP inclusion_indicatorSEXP, SEXP projectionSEXP, SEXP pairwise_scaleSEXP, SEXP difference_scaleSEXP, SEXP main_alphaSEXP, SEXP main_betaSEXP, SEXP interaction_prior_typeSEXP, SEXP difference_prior_typeSEXP, SEXP threshold_prior_typeSEXP, SEXP threshold_scaleSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -643,9 +643,6 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const arma::imat& >::type observations(observationsSEXP);
     Rcpp::traits::input_parameter< const arma::imat& >::type group_indices(group_indicesSEXP);
     Rcpp::traits::input_parameter< int >::type num_groups(num_groupsSEXP);
-    Rcpp::traits::input_parameter< const std::vector<arma::imat>& >::type counts_per_category(counts_per_categorySEXP);
-    Rcpp::traits::input_parameter< const std::vector<arma::imat>& >::type blume_capel_stats(blume_capel_statsSEXP);
-    Rcpp::traits::input_parameter< const std::vector<arma::mat>& >::type pairwise_stats(pairwise_statsSEXP);
     Rcpp::traits::input_parameter< const arma::ivec& >::type num_categories(num_categoriesSEXP);
     Rcpp::traits::input_parameter< const arma::uvec& >::type is_ordinal_variable(is_ordinal_variableSEXP);
     Rcpp::traits::input_parameter< const arma::ivec& >::type baseline_category(baseline_categorySEXP);
@@ -661,7 +658,7 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< std::string >::type difference_prior_type(difference_prior_typeSEXP);
     Rcpp::traits::input_parameter< std::string >::type threshold_prior_type(threshold_prior_typeSEXP);
     Rcpp::traits::input_parameter< double >::type threshold_scale(threshold_scaleSEXP);
-    rcpp_result_gen = Rcpp::wrap(test_bgmCompare_logp_and_gradient(params, observations, group_indices, num_groups, counts_per_category, blume_capel_stats, pairwise_stats, num_categories, is_ordinal_variable, baseline_category, main_effect_indices, pairwise_effect_indices, inclusion_indicator, projection, pairwise_scale, difference_scale, main_alpha, main_beta, interaction_prior_type, difference_prior_type, threshold_prior_type, threshold_scale));
+    rcpp_result_gen = Rcpp::wrap(test_bgmCompare_logp_and_gradient(params, observations, group_indices, num_groups, num_categories, is_ordinal_variable, baseline_category, main_effect_indices, pairwise_effect_indices, inclusion_indicator, projection, pairwise_scale, difference_scale, main_alpha, main_beta, interaction_prior_type, difference_prior_type, threshold_prior_type, threshold_scale));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1027,7 +1024,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_bgms_test_mixed_logp_and_gradient", (DL_FUNC) &_bgms_test_mixed_logp_and_gradient, 18},
     {"_bgms_test_mixed_edge_indicator_matrix", (DL_FUNC) &_bgms_test_mixed_edge_indicator_matrix, 5},
     {"_bgms_test_omrf_residual_invariant", (DL_FUNC) &_bgms_test_omrf_residual_invariant, 8},
-    {"_bgms_test_bgmCompare_logp_and_gradient", (DL_FUNC) &_bgms_test_bgmCompare_logp_and_gradient, 22},
+    {"_bgms_test_bgmCompare_logp_and_gradient", (DL_FUNC) &_bgms_test_bgmCompare_logp_and_gradient, 19},
     {"_bgms_test_correction_logC_interp", (DL_FUNC) &_bgms_test_correction_logC_interp, 3},
     {"_bgms_test_corrected_bb_theta_draw", (DL_FUNC) &_bgms_test_corrected_bb_theta_draw, 7},
     {"_bgms_test_sbm_compute_ce", (DL_FUNC) &_bgms_test_sbm_compute_ce, 7},

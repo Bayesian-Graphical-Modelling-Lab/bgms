@@ -140,6 +140,30 @@ std::pair<arma::imat, arma::imat> build_index_maps(
 );
 
 /**
+ * Compute the sufficient statistics of each group.
+ *
+ * The rows of `observations` are sorted by group and its Blume-Capel columns
+ * are centered at their baseline category.
+ *
+ * @param observations          Integer observation matrix (n x V)
+ * @param group_indices         First and last row of each group (G x 2)
+ * @param num_categories        Number of categories per variable
+ * @param is_ordinal_variable   1 = ordinal, 0 = Blume-Capel
+ * @param counts_per_category   Output: category counts of the ordinal variables, per group
+ * @param blume_capel_stats     Output: linear and quadratic sums of the Blume-Capel variables, per group
+ * @param pairwise_stats        Output: cross-product of the observations, per group
+ */
+void compute_sufficient_statistics_bgmcompare(
+    const arma::imat& observations,
+    const arma::imat& group_indices,
+    const arma::ivec& num_categories,
+    const arma::uvec& is_ordinal_variable,
+    std::vector<arma::imat>& counts_per_category,
+    std::vector<arma::imat>& blume_capel_stats,
+    std::vector<arma::mat>& pairwise_stats
+);
+
+/**
  * Extract inverse-mass diagonal entries for active parameters only.
  *
  * When selection is enabled, restricts to entries whose inclusion indicator

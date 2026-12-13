@@ -417,9 +417,6 @@ Rcpp::List test_bgmCompare_logp_and_gradient(
     const arma::imat& observations,
     const arma::imat& group_indices,
     int num_groups,
-    const std::vector<arma::imat>& counts_per_category,
-    const std::vector<arma::imat>& blume_capel_stats,
-    const std::vector<arma::mat>&  pairwise_stats,
     const arma::ivec& num_categories,
     const arma::uvec& is_ordinal_variable,
     const arma::ivec& baseline_category,
@@ -478,6 +475,14 @@ Rcpp::List test_bgmCompare_logp_and_gradient(
     params, main_effects, pairwise_effects, inclusion_indicator,
     main_effect_indices, pairwise_effect_indices, num_groups,
     num_categories, is_ordinal_variable
+  );
+
+  std::vector<arma::imat> counts_per_category;
+  std::vector<arma::imat> blume_capel_stats;
+  std::vector<arma::mat> pairwise_stats;
+  compute_sufficient_statistics_bgmcompare(
+    observations, group_indices, num_categories, is_ordinal_variable,
+    counts_per_category, blume_capel_stats, pairwise_stats
   );
 
   const arma::vec grad_obs = gradient_observed_active(

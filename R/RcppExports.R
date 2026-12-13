@@ -129,8 +129,8 @@ test_omrf_residual_invariant <- function(observations, num_categories, pairwise,
     .Call(`_bgms_test_omrf_residual_invariant`, observations, num_categories, pairwise, warmup, seed, target_accept, enable_selection, learn_sd)
 }
 
-test_bgmCompare_logp_and_gradient <- function(params, observations, group_indices, num_groups, counts_per_category, blume_capel_stats, pairwise_stats, num_categories, is_ordinal_variable, baseline_category, main_effect_indices, pairwise_effect_indices, inclusion_indicator, projection, pairwise_scale = 1.0, difference_scale = 1.0, main_alpha = 1.0, main_beta = 1.0, interaction_prior_type = "cauchy", difference_prior_type = "cauchy", threshold_prior_type = "beta-prime", threshold_scale = 1.0) {
-    .Call(`_bgms_test_bgmCompare_logp_and_gradient`, params, observations, group_indices, num_groups, counts_per_category, blume_capel_stats, pairwise_stats, num_categories, is_ordinal_variable, baseline_category, main_effect_indices, pairwise_effect_indices, inclusion_indicator, projection, pairwise_scale, difference_scale, main_alpha, main_beta, interaction_prior_type, difference_prior_type, threshold_prior_type, threshold_scale)
+test_bgmCompare_logp_and_gradient <- function(params, observations, group_indices, num_groups, num_categories, is_ordinal_variable, baseline_category, main_effect_indices, pairwise_effect_indices, inclusion_indicator, projection, pairwise_scale = 1.0, difference_scale = 1.0, main_alpha = 1.0, main_beta = 1.0, interaction_prior_type = "cauchy", difference_prior_type = "cauchy", threshold_prior_type = "beta-prime", threshold_scale = 1.0) {
+    .Call(`_bgms_test_bgmCompare_logp_and_gradient`, params, observations, group_indices, num_groups, num_categories, is_ordinal_variable, baseline_category, main_effect_indices, pairwise_effect_indices, inclusion_indicator, projection, pairwise_scale, difference_scale, main_alpha, main_beta, interaction_prior_type, difference_prior_type, threshold_prior_type, threshold_scale)
 }
 
 test_correction_logC_interp <- function(theta_grid, logC, theta_eval) {
