@@ -8,7 +8,7 @@
 #   validate_bgm_spec() --- cross-field invariant checks
 #
 # The result is an S3 list of class "bgm_spec" consumed by run_sampler()
-# and build_output().
+# and the output builders in build_output.R.
 #
 # The per-family spec builders (build_spec_*) live in build_spec.R, and
 # build_arguments(), which turns a spec into the $arguments list of a fit, in

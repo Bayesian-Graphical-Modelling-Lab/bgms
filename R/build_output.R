@@ -2,23 +2,10 @@
 # build_output: assemble fit objects from bgm_spec + raw sampler output
 # ==============================================================================
 #
-# build_output() sends a bgm() fit to build_output_bgm() and a bgmCompare() fit
-# to build_output_compare(). build_arguments() makes the $arguments list of the
-# fit. The functions after it hold what the two builders share.
+# build_output_bgm() builds the fit of bgm() and build_output_compare() the fit
+# of bgmCompare(). build_arguments() makes the $arguments list of the fit. The
+# functions after it hold what the two builders share.
 # ==============================================================================
-
-
-build_output = function(spec, raw) {
-  stopifnot(inherits(spec, "bgm_spec"))
-
-  switch(spec$model_type,
-    ggm       = build_output_bgm(spec, raw),
-    omrf      = build_output_bgm(spec, raw),
-    mixed_mrf = build_output_bgm(spec, raw),
-    compare   = build_output_compare(spec, raw),
-    stop("Unknown model_type: ", spec$model_type)
-  )
-}
 
 
 # ==============================================================================
