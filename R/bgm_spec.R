@@ -10,8 +10,9 @@
 # The result is an S3 list of class "bgm_spec" consumed by run_sampler()
 # and build_output().
 #
-# The per-family spec builders (build_spec_*) live in build_spec.R, and the
-# spec -> $arguments converters (build_arguments*) in build_arguments.R (S4 split).
+# The per-family spec builders (build_spec_*) live in build_spec.R, and
+# build_arguments(), which turns a spec into the $arguments list of a fit, in
+# build_output.R.
 # ==============================================================================
 
 
