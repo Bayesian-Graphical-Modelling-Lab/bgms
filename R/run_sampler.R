@@ -331,9 +331,6 @@ run_sampler_compare = function(spec) {
   run_bgmCompare_parallel(
     observations = d$x,
     num_groups = d$num_groups,
-    counts_per_category = pc$counts_per_category,
-    blume_capel_stats = pc$blume_capel_stats,
-    pairwise_stats = pc$pairwise_stats,
     num_categories = d$num_categories,
     main_alpha = p$main_alpha,
     main_beta = p$main_beta,

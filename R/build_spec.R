@@ -601,20 +601,11 @@ build_spec_compare = function(x, y, group_indicator,
   num_variables = ncol(x_recoded)
   num_groups = length(unique(group))
 
-  # Compute precomputed structures
-  counts_per_category = compute_counts_per_category(
-    x_recoded, num_categories, group
-  )
-  blume_capel_stats = compute_blume_capel_stats(
-    x_recoded, bc_final, ordinal_variable, group
-  )
-
-  # Center BC variables for pairwise stats
+  # Center Blume-Capel variables at their baseline category
   x_centered = x_recoded
   for(i in which(!ordinal_variable)) {
     x_centered[, i] = x_centered[, i] - bc_final[i]
   }
-  pairwise_stats = compute_pairwise_stats(x_centered, group)
 
   # Index structures
   num_interactions = as.integer(num_variables * (num_variables - 1) / 2)
@@ -737,9 +728,6 @@ build_spec_compare = function(x, y, group_indicator,
     ),
     sampler = sampler_sublist(sampler),
     precomputed = list(
-      counts_per_category      = counts_per_category,
-      blume_capel_stats        = blume_capel_stats,
-      pairwise_stats           = pairwise_stats,
       main_effect_indices      = main_effect_indices,
       pairwise_effect_indices  = pairwise_effect_indices,
       interaction_index_matrix = interaction_index_matrix

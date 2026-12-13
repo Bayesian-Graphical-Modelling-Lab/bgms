@@ -46,7 +46,7 @@ struct bgmCompareChainResult {
 //
 // Workflow per chain:
 //  - Construct a chain-specific RNG from `chain_rngs`.
-//  - Copy master statistics and observation data into per-chain buffers.
+//  - Copy the observations and the inclusion probabilities per chain.
 //  - Call `run_gibbs_sampler_bgmCompare()` to execute the full chain.
 //  - Catch and record any errors (sets `error = true` and stores `error_msg`).
 //  - Store results into the shared `results` vector at the chain index.
@@ -70,14 +70,11 @@ struct bgmCompareChainResult {
 // Notes:
 //  - Each worker instance is shared across threads but invoked with different
 //    [begin,end) ranges, corresponding to chain indices.
-//  - Per-chain copies of statistics and observations prevent cross-thread mutation.
+//  - Per-chain copies of the observations and the inclusion probabilities prevent cross-thread mutation.
 //  - Errors are caught locally so one failing chain does not crash the entire run.
 struct GibbsCompareChainRunner : public Worker {
   const arma::imat& observations_master;
   const int num_groups;
-  const std::vector<arma::imat>& counts_per_category_master;
-  const std::vector<arma::imat>& blume_capel_stats_master;
-  const std::vector<arma::mat>&  pairwise_stats_master;
   const arma::ivec& num_categories;
   const double difference_selection_alpha;
   const double difference_selection_beta;
@@ -115,9 +112,6 @@ struct GibbsCompareChainRunner : public Worker {
   GibbsCompareChainRunner(
     const arma::imat& observations_master,
     int num_groups,
-    const std::vector<arma::imat>& counts_per_category_master,
-    const std::vector<arma::imat>& blume_capel_stats_master,
-    const std::vector<arma::mat>&  pairwise_stats_master,
     const arma::ivec& num_categories,
     double difference_selection_alpha,
     double difference_selection_beta,
@@ -151,9 +145,6 @@ struct GibbsCompareChainRunner : public Worker {
   ) :
     observations_master(observations_master),
     num_groups(num_groups),
-    counts_per_category_master(counts_per_category_master),
-    blume_capel_stats_master(blume_capel_stats_master),
-    pairwise_stats_master(pairwise_stats_master),
     num_categories(num_categories),
     difference_selection_alpha(difference_selection_alpha),
     difference_selection_beta(difference_selection_beta),
@@ -197,9 +188,6 @@ struct GibbsCompareChainRunner : public Worker {
         SafeRNG rng = chain_rngs[i];
 
         // make per-chain copies
-        std::vector<arma::imat> counts_per_category = counts_per_category_master;
-        std::vector<arma::imat> blume_capel_stats = blume_capel_stats_master;
-        std::vector<arma::mat>  pairwise_stats = pairwise_stats_master;
         arma::mat inclusion_probability = inclusion_probability_master;
         arma::imat observations = observations_master;
 
@@ -213,9 +201,6 @@ struct GibbsCompareChainRunner : public Worker {
           out.chain_id,
           observations,
           num_groups,
-          counts_per_category,
-          blume_capel_stats,
-          pairwise_stats,
           num_categories,
           difference_selection_alpha,
           difference_selection_beta,
@@ -279,9 +264,6 @@ struct GibbsCompareChainRunner : public Worker {
 // Inputs:
 //  - observations: Observation matrix (persons × variables).
 //  - num_groups: Number of groups.
-//  - counts_per_category: Group-level category counts (for ordinal variables).
-//  - blume_capel_stats: Group-level sufficient statistics (for Blume–Capel variables).
-//  - pairwise_stats: Group-level pairwise sufficient statistics.
 //  - num_categories: Number of categories per variable.
 //  - main_alpha, main_beta: Shape parameters of the prior on main effects when its family is "beta-prime".
 //  - pairwise_scale: Scale of the prior on baseline pairwise effects.
@@ -336,9 +318,6 @@ struct GibbsCompareChainRunner : public Worker {
 Rcpp::List run_bgmCompare_parallel(
     const arma::imat& observations,
     int num_groups,
-    const std::vector<arma::imat>& counts_per_category,
-    const std::vector<arma::imat>& blume_capel_stats,
-    const std::vector<arma::mat>&  pairwise_stats,
     const arma::ivec& num_categories,
     double main_alpha,
     double main_beta,
@@ -418,7 +397,6 @@ Rcpp::List run_bgmCompare_parallel(
 
   GibbsCompareChainRunner worker(
       observations, num_groups,
-      counts_per_category, blume_capel_stats, pairwise_stats,
       num_categories,
       difference_selection_alpha, difference_selection_beta, difference_prior, // string "Beta-Bernoulli" etc.
       iter, warmup, na_impute, missing_data_indices, is_ordinal_variable,

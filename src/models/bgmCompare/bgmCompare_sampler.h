@@ -26,9 +26,6 @@ class ProgressManager;
  * @param chain_id                   Identifier for this chain
  * @param observations               Integer observation matrix (n x V)
  * @param num_groups                 Number of groups (G)
- * @param counts_per_category        Category counts per group (modified during imputation)
- * @param blume_capel_stats          Blume-Capel statistics per group (modified during imputation)
- * @param pairwise_stats             Pairwise sufficient statistics per group (modified during imputation)
  * @param num_categories             Number of categories per variable
  * @param difference_selection_alpha Alpha for difference-selection Beta-Bernoulli prior
  * @param difference_selection_beta  Beta for difference-selection Beta-Bernoulli prior
@@ -68,9 +65,6 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     int chain_id,
     arma::imat observations,
     const int num_groups,
-    std::vector<arma::imat>& counts_per_category,
-    std::vector<arma::imat>& blume_capel_stats,
-    std::vector<arma::mat>& pairwise_stats,
     const arma::ivec& num_categories,
     const double difference_selection_alpha,
     const double difference_selection_beta,

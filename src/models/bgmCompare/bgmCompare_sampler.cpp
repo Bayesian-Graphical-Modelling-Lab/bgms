@@ -1516,9 +1516,6 @@ void gibbs_update_step_bgmcompare (
 //  - chain_id: Identifier for this chain (1-based).
 //  - observations: Data matrix [N × V].
 //  - num_groups: Number of groups (G).
-//  - counts_per_category: Per-group sufficient statistics (ordinal variables).
-//  - blume_capel_stats: Per-group sufficient statistics (Blume–Capel variables).
-//  - pairwise_stats: Per-group sufficient statistics for pairwise effects.
 //  - num_categories: Number of categories per variable [V].
 //  - main_alpha, main_beta: Hyperparameters for Beta prior on main effects.
 //  - pairwise_scale: Scale parameter for overall pairwise priors.
@@ -1567,9 +1564,6 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     int chain_id,
     arma::imat observations,
     const int num_groups,
-    std::vector<arma::imat>& counts_per_category,
-    std::vector<arma::imat>& blume_capel_stats,
-    std::vector<arma::mat>& pairwise_stats,
     const arma::ivec& num_categories,
     const double difference_selection_alpha,
     const double difference_selection_beta,
@@ -1606,6 +1600,30 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     num_categories, is_ordinal_variable
   );
   const int num_pair = num_variables * (num_variables - 1) / 2;
+
+  // Sufficient statistics per group. The rows of `observations` are sorted
+  // by group and its Blume-Capel columns are centered at their baseline
+  // category. Imputation updates the statistics in place.
+  std::vector<arma::imat> counts_per_category(num_groups);
+  std::vector<arma::imat> blume_capel_stats(num_groups);
+  std::vector<arma::mat> pairwise_stats(num_groups);
+  for (int g = 0; g < num_groups; g++) {
+    const arma::imat obs = observations.rows(group_indices(g, 0), group_indices(g, 1));
+    counts_per_category[g].zeros(num_categories.max(), num_variables);
+    blume_capel_stats[g].zeros(2, num_variables);
+    for (int v = 0; v < num_variables; v++) {
+      if (is_ordinal_variable(v)) {
+        for (arma::uword i = 0; i < obs.n_rows; i++) {
+          if (obs(i, v) > 0) counts_per_category[g](obs(i, v) - 1, v)++;
+        }
+      } else {
+        blume_capel_stats[g](0, v) = arma::accu(obs.col(v));
+        blume_capel_stats[g](1, v) = arma::accu(arma::square(obs.col(v)));
+      }
+    }
+    const arma::mat obs_double = arma::conv_to<arma::mat>::from(obs);
+    pairwise_stats[g] = obs_double.t() * obs_double;
+  }
 
   // Initialize model parameter matrices
   arma::mat main_effects(num_main, num_groups, arma::fill::zeros);
