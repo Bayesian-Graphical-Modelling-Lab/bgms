@@ -315,7 +315,7 @@ build_output_bgm = function(spec, raw) {
   # --- raw_samples ------------------------------------------------------------
   # Allocation samples are per node (one column per variable), so they carry
   # node names, not edge names.
-  raw_samples = build_raw_samples_list(
+  results$raw_samples = build_raw_samples_list(
     raw, edge_selection, has_sbm,
     parameter_names = list(
       main = names_main,
@@ -328,9 +328,6 @@ build_output_bgm = function(spec, raw) {
       }
     )
   )
-  if(model_type != "mixed_mrf") {
-    results$raw_samples = raw_samples
-  }
 
   # --- Attach lazy cache for deferred diagnostics -----------------------------
   # NULL placeholders ensure names(fit) lists these fields for easybgm compat.
@@ -342,9 +339,6 @@ build_output_bgm = function(spec, raw) {
     results["posterior_summary_indicator"] = list(NULL)
   }
   results$cache = cache
-  if(model_type == "mixed_mrf") {
-    results$raw_samples = raw_samples
-  }
 
   # --- Sampler diagnostics ----------------------------------------------------
   results = attach_sampler_diagnostics(
