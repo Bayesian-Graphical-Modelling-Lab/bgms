@@ -590,17 +590,17 @@ build_arguments = function(spec) {
   stopifnot(inherits(spec, "bgm_spec"))
   model_type = spec$model_type
 
-  if(model_type == "ggm") {
-    list(
+  if(model_type != "compare") {
+    # Fields of every bgm() fit.
+    common = list(
+      model_type = model_type,
       num_variables = spec$data$num_variables,
       num_cases = spec$data$num_cases,
       na_impute = spec$missing$na_impute,
-      variable_type = spec$variables$variable_type,
       iter = spec$sampler$iter,
       warmup = spec$sampler$warmup,
       edge_selection = spec$prior$edge_selection,
       edge_prior = spec$prior$edge_prior,
-      precision_graph_prior = spec$prior$precision_graph_prior,
       inclusion_probability = spec$prior$inclusion_probability,
       beta_bernoulli_alpha = spec$prior$beta_bernoulli_alpha,
       beta_bernoulli_beta = spec$prior$beta_bernoulli_beta,
@@ -614,93 +614,57 @@ build_arguments = function(spec) {
       target_accept = spec$sampler$target_accept,
       num_chains = spec$sampler$chains,
       data_columnnames = spec$data$data_columnnames,
-      no_variables = spec$data$num_variables,
-      column_means = spec$data$column_means,
-      is_continuous = TRUE,
-      model_type = "ggm"
+      no_variables = spec$data$num_variables
     )
-  } else if(model_type == "omrf") {
-    # One string, such as "ordinal", when every variable has the same type.
-    vt = spec$variables$variable_type
-    if(length(unique(vt)) == 1L) vt = unique(vt)
 
-    list(
-      num_variables                = spec$data$num_variables,
-      num_cases                    = spec$data$num_cases,
-      na_impute                    = spec$missing$na_impute,
-      variable_type                = vt,
-      iter                         = spec$sampler$iter,
-      warmup                       = spec$sampler$warmup,
-      pairwise_scale               = spec$prior$pairwise_scale,
-      main_alpha                   = spec$prior$main_alpha,
-      main_beta                    = spec$prior$main_beta,
-      edge_selection               = spec$prior$edge_selection,
-      edge_prior                   = spec$prior$edge_prior,
-      inclusion_probability        = spec$prior$inclusion_probability,
-      beta_bernoulli_alpha         = spec$prior$beta_bernoulli_alpha,
-      beta_bernoulli_beta          = spec$prior$beta_bernoulli_beta,
-      beta_bernoulli_alpha_between = spec$prior$beta_bernoulli_alpha_between,
-      beta_bernoulli_beta_between  = spec$prior$beta_bernoulli_beta_between,
-      dirichlet_alpha              = spec$prior$dirichlet_alpha,
-      lambda                       = spec$prior$lambda,
-      na_action                    = spec$missing$na_action,
-      version                      = packageVersion("bgms"),
-      update_method                = spec$sampler$update_method,
-      target_accept                = spec$sampler$target_accept,
-      nuts_max_depth               = spec$sampler$nuts_max_depth,
-      learn_mass_matrix            = spec$sampler$learn_mass_matrix,
-      num_chains                   = spec$sampler$chains,
-      num_categories               = spec$data$num_categories,
-      category_levels              = spec$data$category_levels,
-      blume_capel_shift            = spec$data$blume_capel_shift,
-      data_columnnames             = spec$data$data_columnnames,
-      baseline_category            = spec$variables$baseline_category,
-      no_variables                 = spec$data$num_variables,
-      model_type                   = "omrf"
-    )
-  } else if(model_type == "mixed_mrf") {
-    list(
-      num_variables = spec$data$num_variables,
-      num_discrete = spec$data$num_discrete,
-      num_continuous = spec$data$num_continuous,
-      num_cases = spec$data$num_cases,
-      variable_type = spec$variables$variable_type,
-      iter = spec$sampler$iter,
-      warmup = spec$sampler$warmup,
-      pairwise_scale = spec$prior$pairwise_scale,
-      main_alpha = spec$prior$main_alpha,
-      main_beta = spec$prior$main_beta,
-      edge_selection = spec$prior$edge_selection,
-      edge_prior = spec$prior$edge_prior,
-      precision_graph_prior = spec$prior$precision_graph_prior,
-      inclusion_probability = spec$prior$inclusion_probability,
-      beta_bernoulli_alpha = spec$prior$beta_bernoulli_alpha,
-      beta_bernoulli_beta = spec$prior$beta_bernoulli_beta,
-      beta_bernoulli_alpha_between = spec$prior$beta_bernoulli_alpha_between,
-      beta_bernoulli_beta_between = spec$prior$beta_bernoulli_beta_between,
-      dirichlet_alpha = spec$prior$dirichlet_alpha,
-      lambda = spec$prior$lambda,
-      na_action = spec$missing$na_action,
-      na_impute = spec$missing$na_impute,
-      version = packageVersion("bgms"),
-      update_method = spec$sampler$update_method,
-      target_accept = spec$sampler$target_accept,
-      nuts_max_depth = spec$sampler$nuts_max_depth,
-      num_chains = spec$sampler$chains,
-      num_categories = spec$data$num_categories,
-      category_levels = spec$data$category_levels,
-      blume_capel_shift = spec$data$blume_capel_shift,
-      data_columnnames = spec$data$data_columnnames,
-      data_columnnames_discrete = spec$data$data_columnnames_discrete,
-      data_columnnames_continuous = spec$data$data_columnnames_continuous,
-      discrete_indices = spec$data$discrete_indices,
-      continuous_indices = spec$data$continuous_indices,
-      baseline_category = spec$variables$baseline_category,
-      is_ordinal = spec$variables$is_ordinal,
-      no_variables = spec$data$num_variables,
-      is_mixed = TRUE,
-      model_type = "mixed_mrf"
-    )
+    specific = if(model_type == "ggm") {
+      list(
+        variable_type = spec$variables$variable_type,
+        precision_graph_prior = spec$prior$precision_graph_prior,
+        column_means = spec$data$column_means,
+        is_continuous = TRUE
+      )
+    } else if(model_type == "omrf") {
+      # One string, such as "ordinal", when every variable has the same type.
+      vt = spec$variables$variable_type
+      if(length(unique(vt)) == 1L) vt = unique(vt)
+
+      list(
+        variable_type = vt,
+        pairwise_scale = spec$prior$pairwise_scale,
+        main_alpha = spec$prior$main_alpha,
+        main_beta = spec$prior$main_beta,
+        nuts_max_depth = spec$sampler$nuts_max_depth,
+        learn_mass_matrix = spec$sampler$learn_mass_matrix,
+        num_categories = spec$data$num_categories,
+        category_levels = spec$data$category_levels,
+        blume_capel_shift = spec$data$blume_capel_shift,
+        baseline_category = spec$variables$baseline_category
+      )
+    } else {
+      list(
+        variable_type = spec$variables$variable_type,
+        num_discrete = spec$data$num_discrete,
+        num_continuous = spec$data$num_continuous,
+        pairwise_scale = spec$prior$pairwise_scale,
+        main_alpha = spec$prior$main_alpha,
+        main_beta = spec$prior$main_beta,
+        precision_graph_prior = spec$prior$precision_graph_prior,
+        nuts_max_depth = spec$sampler$nuts_max_depth,
+        num_categories = spec$data$num_categories,
+        category_levels = spec$data$category_levels,
+        blume_capel_shift = spec$data$blume_capel_shift,
+        data_columnnames_discrete = spec$data$data_columnnames_discrete,
+        data_columnnames_continuous = spec$data$data_columnnames_continuous,
+        discrete_indices = spec$data$discrete_indices,
+        continuous_indices = spec$data$continuous_indices,
+        baseline_category = spec$variables$baseline_category,
+        is_ordinal = spec$variables$is_ordinal,
+        is_mixed = TRUE
+      )
+    }
+
+    c(common, specific)
   } else {
     list(
       num_variables                      = spec$data$num_variables,
