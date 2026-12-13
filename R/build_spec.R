@@ -608,8 +608,6 @@ build_spec_compare = function(x, y, group_indicator,
   }
 
   # Index structures
-  num_interactions = as.integer(num_variables * (num_variables - 1) / 2)
-
   main_effect_indices = matrix(NA_integer_, nrow = num_variables, ncol = 2)
   for(variable in seq_len(num_variables)) {
     if(variable > 1) {
@@ -634,16 +632,6 @@ build_spec_compare = function(x, y, group_indicator,
       pairwise_effect_indices[v1, v2] = tel
       pairwise_effect_indices[v2, v1] = tel
       tel = tel + 1L
-    }
-  }
-
-  # Interaction index matrix (used by C++ to iterate edges in random order)
-  interaction_index_matrix = matrix(0L, nrow = num_interactions, ncol = 3)
-  counter = 0L
-  for(v1 in seq_len(num_variables - 1)) {
-    for(v2 in seq(v1 + 1, num_variables)) {
-      counter = counter + 1L
-      interaction_index_matrix[counter, ] = c(counter, v1 - 1L, v2 - 1L)
     }
   }
 
@@ -729,8 +717,7 @@ build_spec_compare = function(x, y, group_indicator,
     sampler = sampler_sublist(sampler),
     precomputed = list(
       main_effect_indices      = main_effect_indices,
-      pairwise_effect_indices  = pairwise_effect_indices,
-      interaction_index_matrix = interaction_index_matrix
+      pairwise_effect_indices  = pairwise_effect_indices
     )
   )
 }

@@ -1537,7 +1537,6 @@ void gibbs_update_step_bgmcompare (
 //  - projection: Group projection matrix for contrasts.
 //  - group_membership: Mapping of persons to groups.
 //  - group_indices: Row ranges per group in `observations`.
-//  - interaction_index_matrix: Index map for pairwise interactions.
 //  - inclusion_probability: Matrix of prior inclusion probabilities, updated in place.
 //  - rng: Random number generator.
 //  - update_method: Update strategy ("adaptive-metropolis", "nuts").
@@ -1584,7 +1583,6 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     const arma::mat& projection,
     const arma::ivec& group_membership,
     const arma::imat& group_indices,
-    const arma::imat& interaction_index_matrix,
     arma::mat inclusion_probability,
     SafeRNG& rng,
     const UpdateMethod update_method,
@@ -1662,7 +1660,16 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
   arma::vec energy_samples(iter, arma::fill::zeros);
   arma::vec accept_prob_samples(iter, arma::fill::zeros);
 
-  // Edge update shuffling setup
+  // Edge update shuffling setup. Each row of interaction_index_matrix holds
+  // a pair's number and its two variables.
+  arma::imat interaction_index_matrix(num_pair, 3);
+  for (int v1 = 0, pair = 0; v1 < num_variables - 1; v1++) {
+    for (int v2 = v1 + 1; v2 < num_variables; v2++, pair++) {
+      interaction_index_matrix(pair, 0) = pair;
+      interaction_index_matrix(pair, 1) = v1;
+      interaction_index_matrix(pair, 2) = v2;
+    }
+  }
   arma::uvec order(num_pair);
   arma::imat index(num_pair, 3);
 

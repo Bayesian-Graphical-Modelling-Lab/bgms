@@ -46,7 +46,6 @@ class ProgressManager;
  * @param projection                 Group contrast matrix (G x (G-1))
  * @param group_membership           Group label per observation
  * @param group_indices              Group start/end indices per group (G x 2)
- * @param interaction_index_matrix   Edge-pair index matrix
  * @param inclusion_probability      Prior inclusion probabilities (V x V)
  * @param rng                        Random number generator
  * @param update_method              Sampler type (adaptive_metropolis, nuts)
@@ -85,7 +84,6 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     const arma::mat& projection,
     const arma::ivec& group_membership,
     const arma::imat& group_indices,
-    const arma::imat& interaction_index_matrix,
     arma::mat inclusion_probability,
     SafeRNG& rng,
     const UpdateMethod update_method,

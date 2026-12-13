@@ -95,7 +95,6 @@ struct GibbsCompareChainRunner : public Worker {
   const arma::mat& projection;
   const arma::ivec& group_membership;
   const arma::imat& group_indices;
-  const arma::imat& interaction_index_matrix;
   const arma::mat& inclusion_probability_master;
   // RNG seeds
   const std::vector<SafeRNG>& chain_rngs;
@@ -132,7 +131,6 @@ struct GibbsCompareChainRunner : public Worker {
     const arma::mat& projection,
     const arma::ivec& group_membership,
     const arma::imat& group_indices,
-    const arma::imat& interaction_index_matrix,
     const arma::mat& inclusion_probability_master,
     const std::vector<SafeRNG>& chain_rngs,
     const UpdateMethod update_method,
@@ -165,7 +163,6 @@ struct GibbsCompareChainRunner : public Worker {
     projection(projection),
     group_membership(group_membership),
     group_indices(group_indices),
-    interaction_index_matrix(interaction_index_matrix),
     inclusion_probability_master(inclusion_probability_master),
     chain_rngs(chain_rngs),
     update_method(update_method),
@@ -221,7 +218,6 @@ struct GibbsCompareChainRunner : public Worker {
           projection,
           group_membership,
           group_indices,
-          interaction_index_matrix,
           inclusion_probability,
           rng,
           update_method,
@@ -287,7 +283,6 @@ struct GibbsCompareChainRunner : public Worker {
 //  - projection: Group projection matrix (num_groups × (num_groups − 1)).
 //  - group_membership: Group assignment for each observation.
 //  - group_indices: Row ranges [start,end] for each group in observations.
-//  - interaction_index_matrix: Lookup table of variable pairs.
 //  - inclusion_probability: Prior inclusion probabilities for pairwise effects.
 //  - num_chains: Number of chains to run.
 //  - nThreads: Maximum number of threads for parallel execution.
@@ -346,7 +341,6 @@ Rcpp::List run_bgmCompare_parallel(
     const arma::mat& projection,
     const arma::ivec& group_membership,
     const arma::imat& group_indices,
-    const arma::imat& interaction_index_matrix,
     const arma::mat& inclusion_probability,
     int num_chains,
     int nThreads,
@@ -402,7 +396,7 @@ Rcpp::List run_bgmCompare_parallel(
       iter, warmup, na_impute, missing_data_indices, is_ordinal_variable,
       baseline_category, difference_selection, main_difference_selection, main_effect_indices,
       pairwise_effect_indices, target_accept, nuts_max_depth, learn_mass_matrix,
-      projection, group_membership, group_indices, interaction_index_matrix,
+      projection, group_membership, group_indices,
       inclusion_probability, chain_rngs, update_method_enum,
       pm, *interaction_prior, *difference_prior_obj, *threshold_prior,
       *difference_edge_prior,
