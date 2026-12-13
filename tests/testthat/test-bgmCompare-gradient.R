@@ -35,23 +35,6 @@ compare_setup = function(x, group, num_categories, inclusion_indicator = NULL) {
   }, numeric(2)))
   storage.mode(group_indices) = "integer"
 
-  counts = lapply(seq_len(num_groups), function(g) {
-    m = matrix(0L, nrow = max(num_categories), ncol = num_variables)
-    for(v in seq_len(num_variables)) {
-      for(cat in seq_len(num_categories[v])) {
-        m[cat, v] = sum(obs[g_sorted == g, v] == cat)
-      }
-    }
-    m
-  })
-  bc_stats = lapply(seq_len(num_groups), function(g) {
-    matrix(0L, nrow = 2, ncol = num_variables)
-  })
-  pair_stats = lapply(seq_len(num_groups), function(g) {
-    o = obs[g_sorted == g, , drop = FALSE]
-    t(o) %*% o
-  })
-
   main_effect_indices = matrix(NA_integer_, num_variables, 2)
   for(v in seq_len(num_variables)) {
     main_effect_indices[v, 1] = if(v > 1) {
@@ -86,9 +69,6 @@ compare_setup = function(x, group, num_categories, inclusion_indicator = NULL) {
     observations = matrix(as.integer(obs), nrow(obs), ncol(obs)),
     group_indices = group_indices,
     num_groups = num_groups,
-    counts_per_category = counts,
-    blume_capel_stats = bc_stats,
-    pairwise_stats = pair_stats,
     num_categories = as.integer(num_categories),
     is_ordinal_variable = as.integer(is_ordinal),
     baseline_category = baseline_category,
@@ -102,7 +82,6 @@ compare_setup = function(x, group, num_categories, inclusion_indicator = NULL) {
 compare_call = function(params, s, ...) {
   test_bgmCompare_logp_and_gradient(
     params, s$observations, s$group_indices, s$num_groups,
-    s$counts_per_category, s$blume_capel_stats, s$pairwise_stats,
     s$num_categories, s$is_ordinal_variable, s$baseline_category,
     s$main_effect_indices, s$pairwise_effect_indices,
     s$inclusion_indicator, s$projection, ...
@@ -315,7 +294,7 @@ test_that("a category with no observations in one group is handled", {
 
   # The structural zeros are real: category 3 is empty in group 1, category 0
   # in group 2.
-  expect_equal(s$counts_per_category[[1]][3, 1], 0L)
+  expect_equal(sum(s$observations[seq_len(36), 1] == 3), 0L)
   expect_equal(sum(s$observations[seq_len(36), 1] == 0), 12L)
 
   set.seed(15)

@@ -26,9 +26,6 @@ class ProgressManager;
  * @param chain_id                   Identifier for this chain
  * @param observations               Integer observation matrix (n x V)
  * @param num_groups                 Number of groups (G)
- * @param counts_per_category        Category counts per group (modified during imputation)
- * @param blume_capel_stats          Blume-Capel statistics per group (modified during imputation)
- * @param pairwise_stats             Pairwise sufficient statistics per group (modified during imputation)
  * @param num_categories             Number of categories per variable
  * @param difference_selection_alpha Alpha for difference-selection Beta-Bernoulli prior
  * @param difference_selection_beta  Beta for difference-selection Beta-Bernoulli prior
@@ -49,7 +46,6 @@ class ProgressManager;
  * @param projection                 Group contrast matrix (G x (G-1))
  * @param group_membership           Group label per observation
  * @param group_indices              Group start/end indices per group (G x 2)
- * @param interaction_index_matrix   Edge-pair index matrix
  * @param inclusion_probability      Prior inclusion probabilities (V x V)
  * @param rng                        Random number generator
  * @param update_method              Sampler type (adaptive_metropolis, nuts)
@@ -68,9 +64,6 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     int chain_id,
     arma::imat observations,
     const int num_groups,
-    std::vector<arma::imat>& counts_per_category,
-    std::vector<arma::imat>& blume_capel_stats,
-    std::vector<arma::mat>& pairwise_stats,
     const arma::ivec& num_categories,
     const double difference_selection_alpha,
     const double difference_selection_beta,
@@ -91,7 +84,6 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     const arma::mat& projection,
     const arma::ivec& group_membership,
     const arma::imat& group_indices,
-    const arma::imat& interaction_index_matrix,
     arma::mat inclusion_probability,
     SafeRNG& rng,
     const UpdateMethod update_method,

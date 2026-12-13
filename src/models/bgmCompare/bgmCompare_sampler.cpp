@@ -1516,9 +1516,6 @@ void gibbs_update_step_bgmcompare (
 //  - chain_id: Identifier for this chain (1-based).
 //  - observations: Data matrix [N × V].
 //  - num_groups: Number of groups (G).
-//  - counts_per_category: Per-group sufficient statistics (ordinal variables).
-//  - blume_capel_stats: Per-group sufficient statistics (Blume–Capel variables).
-//  - pairwise_stats: Per-group sufficient statistics for pairwise effects.
 //  - num_categories: Number of categories per variable [V].
 //  - main_alpha, main_beta: Hyperparameters for Beta prior on main effects.
 //  - pairwise_scale: Scale parameter for overall pairwise priors.
@@ -1540,7 +1537,6 @@ void gibbs_update_step_bgmcompare (
 //  - projection: Group projection matrix for contrasts.
 //  - group_membership: Mapping of persons to groups.
 //  - group_indices: Row ranges per group in `observations`.
-//  - interaction_index_matrix: Index map for pairwise interactions.
 //  - inclusion_probability: Matrix of prior inclusion probabilities, updated in place.
 //  - rng: Random number generator.
 //  - update_method: Update strategy ("adaptive-metropolis", "nuts").
@@ -1567,9 +1563,6 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     int chain_id,
     arma::imat observations,
     const int num_groups,
-    std::vector<arma::imat>& counts_per_category,
-    std::vector<arma::imat>& blume_capel_stats,
-    std::vector<arma::mat>& pairwise_stats,
     const arma::ivec& num_categories,
     const double difference_selection_alpha,
     const double difference_selection_beta,
@@ -1590,7 +1583,6 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     const arma::mat& projection,
     const arma::ivec& group_membership,
     const arma::imat& group_indices,
-    const arma::imat& interaction_index_matrix,
     arma::mat inclusion_probability,
     SafeRNG& rng,
     const UpdateMethod update_method,
@@ -1606,6 +1598,15 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
     num_categories, is_ordinal_variable
   );
   const int num_pair = num_variables * (num_variables - 1) / 2;
+
+  // Sufficient statistics per group. Imputation updates them in place.
+  std::vector<arma::imat> counts_per_category;
+  std::vector<arma::imat> blume_capel_stats;
+  std::vector<arma::mat> pairwise_stats;
+  compute_sufficient_statistics_bgmcompare(
+    observations, group_indices, num_categories, is_ordinal_variable,
+    counts_per_category, blume_capel_stats, pairwise_stats
+  );
 
   // Initialize model parameter matrices
   arma::mat main_effects(num_main, num_groups, arma::fill::zeros);
@@ -1659,7 +1660,16 @@ bgmCompareOutput run_gibbs_sampler_bgmCompare(
   arma::vec energy_samples(iter, arma::fill::zeros);
   arma::vec accept_prob_samples(iter, arma::fill::zeros);
 
-  // Edge update shuffling setup
+  // Edge update shuffling setup. Each row of interaction_index_matrix holds
+  // a pair's number and its two variables.
+  arma::imat interaction_index_matrix(num_pair, 3);
+  for (int v1 = 0, pair = 0; v1 < num_variables - 1; v1++) {
+    for (int v2 = v1 + 1; v2 < num_variables; v2++, pair++) {
+      interaction_index_matrix(pair, 0) = pair;
+      interaction_index_matrix(pair, 1) = v1;
+      interaction_index_matrix(pair, 2) = v2;
+    }
+  }
   arma::uvec order(num_pair);
   arma::imat index(num_pair, 3);
 

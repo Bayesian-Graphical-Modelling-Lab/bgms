@@ -287,9 +287,6 @@ test_that("Compare spec: precomputed structures present", {
     update_method = "nuts"
   )
   pc = s$precomputed
-  expect_true(!is.null(pc$counts_per_category))
-  expect_true(!is.null(pc$blume_capel_stats))
-  expect_true(!is.null(pc$pairwise_stats))
   expect_true(!is.null(pc$main_effect_indices))
   expect_true(!is.null(pc$pairwise_effect_indices))
 })
