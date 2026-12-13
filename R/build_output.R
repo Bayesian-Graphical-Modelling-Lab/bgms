@@ -765,59 +765,45 @@ build_arguments = function(spec) {
 # variables: "V (c)" for each category c of an ordinal variable, and
 # "V (linear)" and "V (quadratic)" for a Blume-Capel variable.
 #
-# @param category_levels  Optional list of per-variable recode maps, see
-#                         ordinal_threshold_labels().
+# The categories of an ordinal variable are recoded to 0..K, and a name shows
+# the user's original category value when category_levels holds a recode map
+# for the variable. A map has one of two forms:
+#
+#   * OMRF and mixed MRF: an unnamed vector of the sorted original values,
+#     of length K + 1, with the reference category first.
+#   * bgmCompare: a named lookup, with the original values as names and the
+#     recoded category as values. Categories that were collapsed across groups
+#     share a recoded category, and their original values are joined with "/",
+#     as in "4/5".
+#
+# Without a usable map (NULL, or an unnamed vector of another length) the
+# name shows the recoded category 1..K.
+#
+# @param category_levels  Optional list with one recode map per variable.
 # @param prefix           Text placed before the label inside the brackets.
 # ------------------------------------------------------------------
 main_effect_names = function(variable_names, is_ordinal, num_categories,
                              category_levels = NULL, prefix = "") {
   out = character()
   for(i in seq_along(variable_names)) {
-    labels = if(is_ordinal[i]) {
-      ordinal_threshold_labels(num_categories[i], category_levels[[i]])
-    } else {
+    map = category_levels[[i]]
+    categories = seq_len(num_categories[i])
+    labels = if(!is_ordinal[i]) {
       c("linear", "quadratic")
+    } else if(!is.null(names(map))) {
+      vapply(
+        categories,
+        function(k) paste(names(map)[as.integer(map) == k], collapse = "/"),
+        character(1)
+      )
+    } else if(length(map) == num_categories[i] + 1L) {
+      map[-1L]
+    } else {
+      categories
     }
     out = c(out, paste0(variable_names[i], " (", prefix, labels, ")"))
   }
   out
-}
-
-
-# ==============================================================================
-# ordinal_threshold_labels()
-# ------------------------------------------------------------------------------
-# Labels for an ordinal variable's category thresholds (recoded categories
-# 1..K), in the user's original category scale when the fit carries a recode
-# map (category_levels_v). Two map forms are supported:
-#
-#   * OMRF / mixed-MRF: an UNNAMED vector of the sorted original training
-#     values, length K+1 with position 1 the reference category. The originals
-#     for categories 1..K are returned directly.
-#   * bgmCompare: a NAMED lookup, names = original values, values = the final
-#     0-based category. Cross-group collapse makes this many-to-one, so for
-#     each final category 1..K the contributing original values are joined with
-#     "/" (e.g. "4/5" when originals 4 and 5 merged into one category).
-#
-# Without a usable map (NULL, or an unnamed vector whose length != K+1) the
-# rescored indices 1..K are returned.
-ordinal_threshold_labels = function(num_categories_v, category_levels_v = NULL) {
-  if(is.null(category_levels_v)) {
-    return(seq_len(num_categories_v))
-  }
-  if(!is.null(names(category_levels_v))) {
-    finals = as.integer(category_levels_v)
-    originals = names(category_levels_v)
-    return(vapply(
-      seq_len(num_categories_v),
-      function(k) paste(originals[finals == k], collapse = "/"),
-      character(1)
-    ))
-  }
-  if(length(category_levels_v) == num_categories_v + 1L) {
-    return(category_levels_v[-1L]) # drop the reference category (recoded 0)
-  }
-  seq_len(num_categories_v)
 }
 
 
