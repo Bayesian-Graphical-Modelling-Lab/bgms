@@ -197,7 +197,7 @@ test_that("verdicts() errors without selection and covers bgmCompare", {
   )
   v = verdicts(fit)
   expect_s3_class(v, "bgms_verdicts")
-  # generate_param_names_bgmCompare() names this element `indicators`;
+  # build_output_compare() names this element `indicators`;
   # `$indicator` resolves only through partial matching.
   names_compare = get_raw_samples(fit)$parameter_names
   expect_true("indicators" %in% names(names_compare))

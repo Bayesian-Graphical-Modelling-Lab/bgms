@@ -205,7 +205,7 @@ build_spec_omrf = function(x, data_columnnames, num_variables,
 # Splits the input data matrix into discrete and continuous parts,
 # validates and recodes discrete variables (ordinal/BC), and assembles
 # the spec with metadata needed by sample_mixed_mrf() and
-# build_output_mixed_mrf().
+# build_output_bgm().
 # ------------------------------------------------------------------
 build_spec_mixed_mrf = function(x, data_columnnames, num_variables,
                                 variable_type, is_ordinal,
