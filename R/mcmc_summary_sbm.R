@@ -175,9 +175,12 @@ compute_p_k_given_t = function(
   return(p_k_given_t)
 }
 
-# Posterior summary of the block allocations under the Stochastic Block Model.
-# `allocations` holds one iterations-by-variables matrix per chain. Returns the
-# three fields that the output builders in build_output.R add to the fit.
+# Summarizes the block allocations drawn under a Stochastic Block Model prior.
+# `allocations` holds one iterations-by-variables matrix per chain. Returns
+# three fields of the fit: posterior_mean_allocations and
+# posterior_mode_allocations, the two allocations from
+# find_representative_clustering(), and posterior_num_blocks, a data frame with
+# the posterior probability of each number of blocks.
 posterior_summary_SBM = function(allocations, dirichlet_alpha, lambda) {
   # combine the allocations from the chains
   cluster_allocations = do.call(rbind, allocations)

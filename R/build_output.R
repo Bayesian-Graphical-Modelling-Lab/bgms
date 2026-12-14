@@ -88,9 +88,9 @@ build_output_bgm = function(spec, raw) {
     indicator_idx = TRUE
   } else {
     # Columns: thresholds, discrete pairs, continuous means,
-    # discrete-continuous pairs, precision triangle. The indicators have the
-    # order discrete pairs, continuous pairs, discrete-continuous pairs, which
-    # is the order of pairwise_idx.
+    # discrete-continuous pairs, triangle of the continuous block. The
+    # indicators have the order discrete pairs, continuous pairs,
+    # discrete-continuous pairs, which is the order of pairwise_idx.
     num_discrete_pairs = p * (p - 1) / 2
     means_start = num_thresholds + num_discrete_pairs
     cross_start = means_start + q
@@ -427,8 +427,8 @@ build_output_compare = function(spec, raw) {
   })
 
   # --- Parameter names --------------------------------------------------------
-  # One indicator per variable (its main effects), followed by its pairs with
-  # the later variables.
+  # Each variable has one indicator for its main effects, followed by one for
+  # each of its pairs with a later variable.
   names_indicators = character()
   for(i in seq_len(num_variables)) {
     names_indicators = c(names_indicators, paste0(data_columnnames[i], " (main)"))
@@ -493,7 +493,8 @@ build_output_compare = function(spec, raw) {
     pair_means[seq_len(num_pair)], data_columnnames
   )
 
-  # One matrix per contrast; a single contrast is stored as the matrix itself.
+  # With one contrast the field holds the matrix, and with more it holds a
+  # list of matrices.
   main_diff_list = lapply(contrasts, function(g) {
     main_effect_matrix(
       main_means[g * num_main + seq_len(num_main)],
@@ -709,9 +710,9 @@ build_arguments = function(spec) {
 # ------------------------------------------------------------------
 # main_effect_names
 # ------------------------------------------------------------------
-# Names of the main-effect parameters of ordinal and Blume-Capel
-# variables: "V (c)" for each category c of an ordinal variable, and
-# "V (linear)" and "V (quadratic)" for a Blume-Capel variable.
+# Returns the names of the main-effect parameters of ordinal and Blume-Capel
+# variables. An ordinal variable V gets "V (c)" for each category c, and a
+# Blume-Capel variable gets "V (linear)" and "V (quadratic)".
 #
 # The categories of an ordinal variable are recoded to 0..K. A name contains
 # the user's original category value when category_levels holds a recode map
@@ -758,8 +759,8 @@ main_effect_names = function(variable_names, is_ordinal, num_categories,
 # ------------------------------------------------------------------
 # variable_pair_names
 # ------------------------------------------------------------------
-# Names "A-B" of all pairs of variables, in the order (1,2), (1,3),
-# ..., (2,3), ...
+# Returns the names "A-B" of all pairs of variables, in the order (1,2),
+# (1,3), ..., (2,3), ..., in which the sampler stores the pairwise effects.
 # ------------------------------------------------------------------
 variable_pair_names = function(variable_names) {
   n = length(variable_names)
@@ -773,10 +774,10 @@ variable_pair_names = function(variable_names) {
 # ------------------------------------------------------------------
 # main_effect_matrix
 # ------------------------------------------------------------------
-# Puts the main effects of ordinal and Blume-Capel variables in a
-# matrix with one row per variable. A row holds the category
-# thresholds of an ordinal variable, or the linear and quadratic effect
-# of a Blume-Capel variable, and NA in the columns it does not use.
+# Returns the main effects of ordinal and Blume-Capel variables as a matrix
+# with one row per variable. A row holds the category thresholds of an
+# ordinal variable, or the linear and quadratic effect of a Blume-Capel
+# variable, followed by NA.
 #
 # @param means  Numeric vector that starts with the main effects, variable
 #               by variable.
@@ -803,8 +804,8 @@ main_effect_matrix = function(means, variable_names, is_ordinal,
 # ------------------------------------------------------------------
 # fill_symmetric
 # ------------------------------------------------------------------
-# Symmetric matrix with a zero diagonal from one value per pair of
-# variables, in the order of variable_pair_names().
+# Returns a symmetric matrix with a zero diagonal. `values` holds one value
+# per pair of variables, in the order of variable_pair_names().
 # ------------------------------------------------------------------
 fill_symmetric = function(values, variable_names) {
   n = length(variable_names)
@@ -876,11 +877,11 @@ fill_mixed_symmetric = function(values, p, q, disc_idx, cont_idx, dimnames) {
 # ------------------------------------------------------------------
 # build_raw_samples_list
 # ------------------------------------------------------------------
-# Assembles the $raw_samples list of a fit from the normalized chains.
+# Returns the $raw_samples list of a fit, made from the list of chains.
 #
-# @param selection  Logical: edge selection (bgm) or difference selection
+# @param selection  TRUE when edge selection (bgm) or difference selection
 #                   (bgmCompare) was on.
-# @param has_sbm    Logical: the chains carry block allocations.
+# @param has_sbm    TRUE when the chains hold block allocations.
 # ------------------------------------------------------------------
 build_raw_samples_list = function(raw, selection, has_sbm, parameter_names) {
   list(
