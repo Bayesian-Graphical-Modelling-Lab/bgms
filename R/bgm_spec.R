@@ -238,9 +238,7 @@ validate_bgm_spec = function(spec) {
 # specification the graph marginal is pi(Gamma) * Z(Gamma), the edge prior
 # reweighted by the per-graph normalizer of the tilted precision prior, so the
 # realized edge-inclusion prior is not the nominal one whatever the edge prior
-# is (a uniform Beta-Bernoulli at three variables realizes ~0.37; a fixed
-# bernoulli_prior(0.5) at delta = 0 realizes ~0.27; the magnitudes are in
-# ?bgm). Fires whenever a continuous precision block is under edge selection,
+# is. Fires whenever a continuous precision block is under edge selection,
 # with two wordings: a learned inclusion probability (Beta-Bernoulli, SBM) gets
 # the corrected hyperparameter update, which is coherent with the joint model
 # but does not restore the nominal prior; a fixed one has nothing to absorb the

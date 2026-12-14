@@ -58,7 +58,6 @@ test_that("a retained share is quoted with warmup in brackets", {
   expect_message(bgms:::zratio_extrapolation_notice(chains), "26.7% during warmup")
   # The maximum after warmup, not the one during warmup, is the size reported.
   expect_message(bgms:::zratio_extrapolation_notice(chains), "the largest involved 96")
-  expect_message(bgms:::zratio_extrapolation_notice(chains), "at most 0.006 on the log scale")
 })
 
 test_that("counters missing the retained split claim no phase", {

@@ -116,9 +116,7 @@ common it can fail, and that edge decision is then made without the
 ratio. The \code{zratio$counters} element of a chain's output records how
 often this happened (\code{n_collapsed}) and the largest number of common
 neighbours involved (\code{max_collapse_size}), and the fit prints a
-note. Computed at the default \code{delta} for models of 6 to 120
-variables, this started between about 12 and 32 common neighbours, so a
-model with fewer than about 20 variables was not affected.
+note.
 }
 
 \section{Shapes above 10}{

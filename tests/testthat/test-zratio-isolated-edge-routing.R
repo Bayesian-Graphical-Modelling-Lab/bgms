@@ -151,7 +151,7 @@ test_that("the eta > 2 notice fires past the measured range and nowhere inside i
     )
     paste(out, collapse = " ")
   }
-  not_covered = "may be larger than 0.00028"
+  not_covered = "above the largest eta"
 
   expect_match(said(12, 3), "no other edges")
   expect_match(said(12, 3), not_covered)
@@ -184,14 +184,12 @@ test_that("the post-fit notice fires on the counters, and scopes its bound by et
   routed = list(list(zratio = list(counters = list(
     n_isolated = 1200, n_pred = 0, n_add = 0
   ))))
-  not_covered = "where the change may be larger"
+  not_covered = "above the largest eta"
 
   expect_match(said(routed, 2), "no other edges")
   expect_match(said(routed, 2), "1,200 edge decisions")
-  expect_match(said(routed, 2), "by at most 0.00028")
   expect_false(grepl(not_covered, said(routed, 2)))
   expect_match(said(routed, 4), not_covered)
-  expect_false(grepl("by at most 0.00028", said(routed, 4)))
   # A non-finite rate cannot be shown to be covered, so it is not claimed to be.
   expect_match(said(routed, NA_real_), not_covered)
 

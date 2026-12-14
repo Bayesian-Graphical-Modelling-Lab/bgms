@@ -96,9 +96,7 @@
 #'   ratio. The \code{zratio$counters} element of a chain's output records how
 #'   often this happened (\code{n_collapsed}) and the largest number of common
 #'   neighbours involved (\code{max_collapse_size}), and the fit prints a
-#'   note. Computed at the default \code{delta} for models of 6 to 120
-#'   variables, this started between about 12 and 32 common neighbours, so a
-#'   model with fewer than about 20 variables was not affected.
+#'   note.
 #'
 #' @section Shapes above 10:
 #'   Above a \code{gamma_prior()} shape of 10 every edge gets the ratio of an
@@ -346,12 +344,8 @@ zratio_counter_blocks = function(chains) {
 # intended -- the spec-build message states the policy before the chains launch,
 # and this states the outcome after they finish.
 #
-# It carries the bound, because the bound is the whole reason the route is
-# acceptable: the value served is exact for an edge with no mediating structure,
-# so the entire error is the mediation dropped, measured at no more than
-# 2.8e-04 nats at diagonal rates up to .zratio_mediation_off_eta_hi. Past that
-# rate the same route deploys and the notice says plainly that the measurement
-# does not cover the cell, which is the only honest thing to say about it.
+# When eta is above .zratio_mediation_off_eta_hi, the notice adds that the fit
+# is above the largest eta for which the effect of the other edges was computed.
 #
 # @param chains  Raw per-chain sampler output.
 # @param eta     The fit's standardized diagonal rate.
@@ -374,23 +368,20 @@ zratio_isolated_route_notice = function(chains, eta) {
       "Gamma prior on the precision diagonal is above %s, the largest shape ",
       "at which the approximation of the ratio of normalizing constants was ",
       "compared with an MCMC reference. All %s edge decisions in this fit ",
-      "used the ratio of an edge whose two variables have no other edges. %s"
+      "used the ratio of an edge whose two variables have no other edges, so ",
+      "the effect of the other edges on the ratio is left out.%s"
     ),
     format(.zratio_surface_shape_hi),
     format(n_iso, big.mark = ",", scientific = FALSE),
     if(covered) {
-      paste0(
-        "Computed by MCMC at shapes 12, 15 and 20, this changed the log ",
-        "ratio by at most 0.00028."
-      )
+      ""
     } else {
       sprintf(
         paste0(
-          "The computations that gave 0.00028 for this change were done for ",
-          "eta up to %s, and this fit has eta = %s, where the change may be ",
-          "larger."
+          " That effect grows with eta, and this fit has eta = %s, above the ",
+          "largest eta (%s) for which it was computed."
         ),
-        format(.zratio_mediation_off_eta_hi), format(eta)
+        format(eta), format(.zratio_mediation_off_eta_hi)
       )
     }
   ))
@@ -536,9 +527,7 @@ zratio_extrapolation_notice = function(chains) {
     paste0(
       "Note: under the hierarchical prior specification, %.1f%% of the edge ",
       "decisions after warmup (%.1f%% during warmup) ", built_for,
-      " The approximation is extended to those sizes. Compared with an MCMC ",
-      "reference at 90 to 150 variables, the extension differed by at most ",
-      "0.006 on the log scale. ", compares
+      " The approximation is extended to those sizes. ", compares
     ),
     pct_ret, pct_warm, as.integer(max_ret)
   ))

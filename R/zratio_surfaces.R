@@ -575,18 +575,16 @@ zratio_surface_fence_message = function(zc, size = NA_integer_) {
       "approximation of the ratio of normalizing constants was compared with ",
       "an MCMC reference. The fit uses for every edge the ratio of an edge ",
       "whose two variables have no other edges, so the effect of the other ",
-      "edges on the ratio is left out. Computed by MCMC at shapes 12, 15 and ",
-      "20, that effect was at most 0.00028 on the log scale."
+      "edges on the ratio is left out."
     )
     if(zc$eta > .zratio_mediation_off_eta_hi) {
       message(
-        "Hierarchical prior specification: the computations that gave ",
-        "0.00028 were done for eta up to ", format(.zratio_mediation_off_eta_hi),
-        ", and this fit has eta = ", format(zc$eta), ". Here eta is the scale ",
-        "of the interaction prior times the rate of the Gamma prior on the ",
-        "precision diagonal. Leaving out the other edges changes the ratio ",
-        "more as eta increases, so for this fit the change may be larger than ",
-        "0.00028. How much larger was not measured."
+        "Hierarchical prior specification: the effect of the other edges on ",
+        "the ratio grows with eta, and this fit has eta = ", format(zc$eta),
+        ", above the largest eta (", format(.zratio_mediation_off_eta_hi),
+        ") for which that effect was computed. Here eta is the scale of the ",
+        "interaction prior times the rate of the Gamma prior on the precision ",
+        "diagonal."
       )
     }
   } else if(zc$alpha < .zratio_surface_shape_lo) {

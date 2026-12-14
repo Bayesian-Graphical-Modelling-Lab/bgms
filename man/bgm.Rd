@@ -194,10 +194,8 @@ the edge prior under edge selection for continuous (GGM) data:
 by its normalizing constant. The prior on graphs is then proportional
 to \eqn{\pi(\Gamma) \cdot Z(\Gamma)} and not \eqn{\pi(\Gamma)}, so
 the prior probability that an edge is included differs from the one
-the edge prior states. With three variables it is about 0.37 under
-\code{beta_bernoulli_prior(1, 1)}, and about 0.27 under
-\code{bernoulli_prior(0.5)} at \eqn{\delta = 0}, where the edge prior
-states 0.5. With \code{beta_bernoulli_prior()} or \code{sbm_prior()}
+the edge prior states. With \code{beta_bernoulli_prior()} or
+\code{sbm_prior()}
 the updates of the hyperparameters include the correction described
 under \code{edge_prior}. That correction makes those updates correct
 for this model; it does not bring the prior inclusion probability
@@ -213,9 +211,8 @@ marginal is exactly the edge prior \eqn{\pi(\Gamma)}. A move that
 adds or removes an edge needs the ratio of the normalizing constants
 of the two graphs. This ratio is approximated, and the approximation
 is built once at the start of the fit. It was compared with an MCMC
-reference for \code{gamma_prior()} shapes from 0.5 to 10 and differed
-from it by about 0.003 on the log scale. For a shape outside that
-range the fit uses another calculation and, when
+reference for \code{gamma_prior()} shapes from 0.5 to 10. For a shape
+outside that range the fit uses another calculation and, when
 \code{verbose = TRUE}, prints a message that says which one.
 After sampling, each chain runs a few extra sweeps of edge moves. For
 moves in these sweeps, the acceptance probability computed with the
