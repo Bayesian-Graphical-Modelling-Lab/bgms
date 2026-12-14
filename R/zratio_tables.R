@@ -202,7 +202,7 @@ zratio_saddle_grid = function(
   # to whoever next edits either constant.
   if(max(pair$cg) < Cmax) {
     stop(
-      "z-ratio: the pair table covers [0, ", format(max(pair$cg)),
+      "The pair table covers [0, ", format(max(pair$cg)),
       "] but the saddle integration reads to ", format(Cmax),
       "; widen cmax in zratio_pair_integrals or lower Cmax here.",
       call. = FALSE
