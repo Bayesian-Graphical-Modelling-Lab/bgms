@@ -117,19 +117,11 @@
 #'   updates of the hyperparameters need no correction), and for a Bernoulli
 #'   edge prior (no hyperparameters to correct).
 #' @param zratio_diagnostics Logical (default \code{TRUE}). Only for
-#'   \code{spec = "hierarchical"}: run the trust gauge
-#'   (\code{\link{summarize_zratio_gauge}}) on the returned chain and attach
-#'   the result; detected issues are printed when \code{verbose}. The gauge
-#'   redoes a subset of the chain's edge decisions with the exact
-#'   calculation and reports two alarms: how often the decision outcome
-#'   differs (\code{flip_rate}), and the projected distortion of the mean
-#'   inclusion probability from the measured error under the edge prior's
-#'   feedback (\code{harm_pred}). Evidence-free sampling is the regime where
-#'   the second alarm matters: a small consistent error can shift the graph
-#'   marginal without flipping individual decisions. This argument switches
-#'   the gauge on and off; how precisely it audits is set by
-#'   \code{options(bgms.zratio_gauge_sweeps)}, the same option the deployed
-#'   path reads.
+#'   \code{spec = "hierarchical"}: after sampling, redo some of the chain's
+#'   edge decisions with the exact calculation and attach the result (see
+#'   \code{\link{summarize_zratio_gauge}}). Problems are printed when
+#'   \code{verbose}. The number of sweeps used is set by
+#'   \code{options(bgms.zratio_gauge_sweeps)}.
 #' @param delta Non-negative numeric, or \code{NULL} for the dimension-
 #'   adaptive default. Determinant-tilt exponent: multiplies the prior
 #'   by \eqn{|K|^{\delta}}, softly repelling the chain from the
@@ -173,7 +165,7 @@
 #'       (1-based).}
 #'     \item{\code{zratio_diagnostics}}{Only with
 #'       \code{spec = "hierarchical"} and \code{zratio_diagnostics = TRUE}:
-#'       the trust-gauge summary from
+#'       the result of that check, as returned by
 #'       \code{\link{summarize_zratio_gauge}}.}
 #'   }
 #'
