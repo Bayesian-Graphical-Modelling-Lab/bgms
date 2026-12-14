@@ -138,7 +138,7 @@ test_that("a fixed graph runs the joint path exactly", {
   expect_false(any(grepl("building the approximation", msgs, fixed = TRUE)))
   expect_length(msgs, 0L)
   # The trust gauge is skipped for the same reason -- nothing to audit.
-  expect_null(fit_h@zratio_diag)
+  expect_null(fit_h@prior_normalizing_ratio_accuracy)
   # The request is still recorded as the user made it.
   expect_equal(fit_h@arguments$precision_graph_prior, "hierarchical")
 
@@ -203,7 +203,7 @@ test_that("the hierarchical spec accepts a gamma-shape diagonal", {
   )
   s = summary(fit)
   expect_true(all(is.finite(s$pairwise$mean)))
-  expect_false(is.null(fit@zratio_diag))
+  expect_false(is.null(fit@prior_normalizing_ratio_accuracy))
 })
 
 test_that("the hierarchical spec runs at the smallest analyses", {
@@ -267,7 +267,7 @@ test_that("the hierarchical spec accepts a Cauchy slab on every update method", 
       info = method
     )
     expect_equal(fit@arguments$precision_graph_prior, "hierarchical", info = method)
-    expect_false(is.null(fit@zratio_diag), info = method)
+    expect_false(is.null(fit@prior_normalizing_ratio_accuracy), info = method)
   }
 })
 
@@ -286,7 +286,7 @@ test_that("bgm fits the hierarchical spec and attaches the trust gauge", {
     update_method = "gibbs", chains = 2, cores = 2, seed = 11,
     display_progress = "none", verbose = FALSE
   )
-  zd = fit@zratio_diag
+  zd = fit@prior_normalizing_ratio_accuracy
   expect_false(is.null(zd))
   expect_equal(nrow(zd$per_chain), 2L)
   expect_true(all(is.finite(zd$per_chain$flip_rate)))
@@ -314,12 +314,12 @@ test_that("the trust gauge runs by default on the hierarchical path", {
   )
   fit = do.call(bgm, fit_args)
   expect_equal(fit@arguments$precision_graph_prior, "hierarchical")
-  expect_false(is.null(fit@zratio_diag))
-  expect_equal(nrow(fit@zratio_diag$per_chain), 1L)
+  expect_false(is.null(fit@prior_normalizing_ratio_accuracy))
+  expect_equal(nrow(fit@prior_normalizing_ratio_accuracy$per_chain), 1L)
 
   # The option remains the off switch.
   withr::local_options(bgms.zratio_gauge_sweeps = 0L)
-  expect_null(do.call(bgm, fit_args)@zratio_diag)
+  expect_null(do.call(bgm, fit_args)@prior_normalizing_ratio_accuracy)
 })
 
 test_that("a continuous fit defaults to the hierarchical spec (F-010)", {
@@ -327,7 +327,7 @@ test_that("a continuous fit defaults to the hierarchical spec (F-010)", {
   # Re-derived from the flipped default: an unnamed precision_graph_prior on
   # continuous data now resolves to "hierarchical", which means the fit records
   # that value and the trust gauge runs, where the joint default recorded
-  # "joint" and left zratio_diag NULL. The joint path is still one argument
+  # "joint" and left prior_normalizing_ratio_accuracy NULL. The joint path is still one argument
   # away, and the second half asserts it is unchanged.
   Y = hier_test_data(q = 6)
   fit_args = list(
@@ -338,11 +338,11 @@ test_that("a continuous fit defaults to the hierarchical spec (F-010)", {
   )
   fit = do.call(bgm, fit_args)
   expect_equal(fit@arguments$precision_graph_prior, "hierarchical")
-  expect_false(is.null(fit@zratio_diag))
+  expect_false(is.null(fit@prior_normalizing_ratio_accuracy))
 
   joint = do.call(bgm, c(fit_args, list(precision_graph_prior = "joint")))
   expect_equal(joint@arguments$precision_graph_prior, "joint")
-  expect_null(joint@zratio_diag)
+  expect_null(joint@prior_normalizing_ratio_accuracy)
 })
 
 test_that("the vacuous-spec notice reports a request, not the default", {
@@ -424,7 +424,7 @@ test_that("mixed data supports the hierarchical spec on the continuous block", {
     update_method = "adaptive-metropolis", chains = 1, cores = 1, seed = 5,
     display_progress = "none", verbose = FALSE
   )
-  zd = fit@zratio_diag
+  zd = fit@prior_normalizing_ratio_accuracy
   expect_false(is.null(zd))
   expect_true(is.finite(zd$per_chain$flip_rate))
   expect_false(zd$flagged)

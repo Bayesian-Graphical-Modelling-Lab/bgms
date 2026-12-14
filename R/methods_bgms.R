@@ -311,6 +311,7 @@ coef.bgms = function(object, ...) {
 #' @method $ bgms
 #' @export
 `$.bgms` = function(x, name) {
+  name = renamed_field(name)
   if(inherits(x, "S7_object")) {
     S7::prop(x, name)
   } else {
@@ -334,6 +335,7 @@ coef.bgms = function(object, ...) {
 #' @method [[ bgms
 #' @export
 `[[.bgms` = function(x, name, ...) {
+  name = renamed_field(name)
   if(inherits(x, "S7_object")) {
     if(is.character(name)) {
       S7::prop(x, name)
@@ -353,6 +355,20 @@ coef.bgms = function(object, ...) {
     }
     .subset2(x, name)
   }
+}
+
+
+# The field zratio_diag was renamed. The old name warns and gives the new one.
+renamed_field = function(name) {
+  if(identical(name, "zratio_diag")) {
+    lifecycle::deprecate_warn(
+      "0.2.0.1", I("`fit$zratio_diag`"),
+      I("`fit$prior_normalizing_ratio_accuracy`"),
+      user_env = parent.frame(2)
+    )
+    name = "prior_normalizing_ratio_accuracy"
+  }
+  name
 }
 
 

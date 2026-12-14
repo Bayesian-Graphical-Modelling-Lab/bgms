@@ -411,7 +411,7 @@ test_that("a mixed hierarchical fit reports harm, not NA (F-022)", {
     display_progress = "none", verbose = FALSE
   )
 
-  pc = fit$zratio_diag$per_chain
+  pc = fit$prior_normalizing_ratio_accuracy$per_chain
   expect_gt(pc$n_ref, 0L)
   expect_true(is.finite(pc$harm_pred))
   expect_true(is.finite(pc$amplification))

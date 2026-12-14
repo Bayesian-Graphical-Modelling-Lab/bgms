@@ -527,8 +527,8 @@ zratio_extrapolation_notice = function(chains) {
     "normalizing constants was built for (the largest involved %d)."
   )
   compares = paste0(
-    "fit$zratio_diag reports how the approximation compares with a Monte ",
-    "Carlo estimate of the ratio in this fit."
+    "fit$prior_normalizing_ratio_accuracy reports how the approximation ",
+    "compares with a Monte Carlo estimate of the ratio in this fit."
   )
   if(!has_split) {
     message(sprintf(

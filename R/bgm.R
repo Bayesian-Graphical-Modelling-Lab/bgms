@@ -205,11 +205,12 @@
 #'       moves in these sweeps, the acceptance probability computed with the
 #'       approximation is compared with the one computed with a Monte Carlo
 #'       estimate of the ratio. The stored draws are not changed. The
-#'       result is returned as \code{fit$zratio_diag} (see
-#'       \code{\link{summarize_prior_normalizing_ratio_accuracy}}), and a
-#'       flagged chain is reported with the other sampler warnings.
+#'       result is returned as \code{fit$prior_normalizing_ratio_accuracy}
+#'       (see \code{\link{summarize_prior_normalizing_ratio_accuracy}}), and
+#'       a flagged chain is reported with the other sampler warnings.
 #'       \code{options(bgms.zratio_gauge_sweeps = 0L)} turns the extra sweeps
-#'       off, and \code{fit$zratio_diag} is then \code{NULL}.
+#'       off, and \code{fit$prior_normalizing_ratio_accuracy} is then
+#'       \code{NULL}.
 #'       Requires a \code{normal_prior()} or \code{cauchy_prior()} interaction
 #'       prior. On mixed data only the edges between two continuous variables
 #'       are affected.}
@@ -224,7 +225,7 @@
 #'     \item With \code{edge_selection = FALSE} the graph is fixed, there is
 #'       nothing to normalize across, and the two specifications coincide
 #'       exactly. The approximation is not built, the extra sweeps do not
-#'       run, and \code{fit$zratio_diag} is \code{NULL}.
+#'       run, and \code{fit$prior_normalizing_ratio_accuracy} is \code{NULL}.
 #'     \item With no continuous precision block — an ordinal model, or mixed
 #'       data with fewer than two continuous variables — there is no \eqn{K}
 #'       for the argument to refer to. A message reports this when the

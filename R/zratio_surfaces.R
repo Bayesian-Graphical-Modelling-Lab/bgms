@@ -607,8 +607,9 @@ zratio_surface_fence_message = function(zc, size = NA_integer_) {
     message(
       "Hierarchical prior specification: building the approximation of the ",
       "ratio of normalizing constants failed. The fit uses a simpler ",
-      "approximation, which is less accurate. fit$zratio_diag reports how it ",
-      "compares with a Monte Carlo estimate of the ratio in this fit."
+      "approximation, which is less accurate. ",
+      "fit$prior_normalizing_ratio_accuracy reports how it compares with a ",
+      "Monte Carlo estimate of the ratio in this fit."
     )
   }
 }

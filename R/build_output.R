@@ -364,10 +364,11 @@ build_output_bgm = function(spec, raw) {
         )
       }
     }
-    results$zratio_diag = summarize_prior_normalizing_ratio_accuracy(
-      zratio_chains,
-      verbose = TRUE, harm_inputs = harm_inputs
-    )
+    results$prior_normalizing_ratio_accuracy =
+      summarize_prior_normalizing_ratio_accuracy(
+        zratio_chains,
+        verbose = TRUE, harm_inputs = harm_inputs
+      )
   }
 
   # A fit that left the validated range of the surface, in shape or in block
@@ -386,7 +387,7 @@ build_output_bgm = function(spec, raw) {
   # trust gauge reported issues.
   if(isTRUE(getOption("bgms.verbose", TRUE)) &&
     (isTRUE(results$nuts_diag$has_issues) ||
-      isTRUE(results$zratio_diag$flagged))) {
+      isTRUE(results$prior_normalizing_ratio_accuracy$flagged))) {
     cat("See vignette('diagnostics') for guidance.\n")
   }
 

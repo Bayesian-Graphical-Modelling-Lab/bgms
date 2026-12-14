@@ -87,7 +87,7 @@ bgms_class = new_class("bgms",
     # --- Optional ---
     nuts_diag = new_property(class_any, default = NULL),
     am_diag = new_property(class_any, default = NULL),
-    zratio_diag = new_property(class_any, default = NULL),
+    prior_normalizing_ratio_accuracy = new_property(class_any, default = NULL),
 
     # --- easybgm compatibility (deprecated) ---
     indicator = new_property(class_any, default = NULL),
@@ -130,7 +130,9 @@ s3_list_to_bgms = function(results) {
     refit_inv_mass = .subset2(results, "refit_inv_mass"),
     nuts_diag = .subset2(results, "nuts_diag"),
     am_diag = .subset2(results, "am_diag"),
-    zratio_diag = .subset2(results, "zratio_diag"),
+    prior_normalizing_ratio_accuracy = .subset2(
+      results, "prior_normalizing_ratio_accuracy"
+    ),
     indicator = .subset2(results, "indicator"),
     interactions = .subset2(results, "interactions"),
     thresholds = .subset2(results, "thresholds"),
