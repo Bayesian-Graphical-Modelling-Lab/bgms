@@ -488,8 +488,8 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   verbose = isTRUE(verbose)
   if(verbose) {
     message(
-      "Building normalizing-constant corrections for the hierarchical ",
-      "precision prior (", cap, " variables, ", n_workers,
+      "Hierarchical prior specification: building the approximation of the ",
+      "ratio of normalizing constants (", cap, " variables, ", n_workers,
       if(n_workers == 1L) " core)." else " cores)."
     )
   }
@@ -586,50 +586,47 @@ zratio_surface_build_cores = function(fit_cores) {
 zratio_surface_fence_message = function(zc, size = NA_integer_) {
   if(zratio_mediation_off(zc)) {
     message(
-      "z-ratio: precision shape alpha = ", format(zc$alpha),
-      " is past the absolute-moment surface's validated range (up to shape ",
-      format(.zratio_surface_shape_hi),
-      "), so the mediating correction is switched off and every edge gets the ",
-      "isolated-edge ratio. At these shapes the Gamma diagonal concentrates ",
-      "the precision diagonal and the whole mediated correction is at most ",
-      "0.00028 nats, measured against a block-Gibbs reference at shapes 12, ",
-      "15 and 20; that is the entire error of this route, and it is roughly a ",
-      "tenth of the 0.003 nats the surface is claimed to within inside its ",
-      "range."
+      "Hierarchical prior specification: the shape of the Gamma prior on the ",
+      "precision diagonal (", format(zc$alpha), ") is above ",
+      format(.zratio_surface_shape_hi), ", the largest shape for which the ",
+      "approximation of the ratio of normalizing constants was checked. The ",
+      "fit uses for every edge the ratio of an edge whose two variables have ",
+      "no other edges, so the effect of the other edges on the ratio is left ",
+      "out. In checks at shapes 12, 15 and 20 that effect was at most 0.00028 ",
+      "on the log scale."
     )
     if(zc$eta > .zratio_mediation_off_eta_hi) {
       message(
-        "z-ratio: that bound was measured at diagonal rates eta up to ",
-        format(.zratio_mediation_off_eta_hi), " and this fit runs at eta = ",
-        format(zc$eta),
-        ". Mediation grows with eta, so the same route deploys but the ",
-        "measured bound does not cover this cell."
+        "Hierarchical prior specification: the checks that gave 0.00028 were ",
+        "done for eta up to ", format(.zratio_mediation_off_eta_hi),
+        ", and this fit has eta = ", format(zc$eta), ". Here eta is the scale ",
+        "of the interaction prior times the rate of the Gamma prior on the ",
+        "precision diagonal. Leaving out the other edges changes the ratio ",
+        "more as eta increases, so for this fit the change may be larger than ",
+        "0.00028. How much larger was not measured."
       )
     }
   } else if(zc$alpha < .zratio_surface_shape_lo) {
     message(
-      "z-ratio: precision shape alpha = ", format(zc$alpha),
-      " -> additive path (coarser correction). The absolute-moment surface is ",
-      "scored against a block-Gibbs reference at shapes 0.5, 1, 2, 3 and 5, ",
-      "and deploys on the range those points span up to shape ",
-      format(.zratio_surface_shape_hi),
-      "; the interior of that range is interpolated, not measured. Below it ",
-      "the surface is unscored, and the additive path that serves instead is ",
-      "measurably coarse on common-neighbour mediating blocks."
+      "Hierarchical prior specification: the shape of the Gamma prior on the ",
+      "precision diagonal (", format(zc$alpha), ") is below ",
+      format(.zratio_surface_shape_lo), ", the smallest shape for which the ",
+      "approximation of the ratio of normalizing constants was checked. The ",
+      "fit uses a simpler approximation, which was less accurate in checks ",
+      "for edges whose two variables have neighbours in common."
     )
   } else if(!is.na(size) && zratio_anchor_grids_empty(as.integer(size))) {
     message(
-      "z-ratio: at ", as.integer(size), " variables no absolute-moment ",
-      "surface is built, and none is needed. A mediating block excludes the ",
-      "toggled edge's own two endpoints, so every component here is a single ",
-      "node or a single bridge, where the additive path that serves instead ",
-      "is exact."
+      "Hierarchical prior specification: with ", as.integer(size),
+      " variables the ratio of normalizing constants is computed exactly, so ",
+      "no approximation is built."
     )
   } else {
     message(
-      "z-ratio: the absolute-moment surface build failed -> additive ",
-      "path (coarser correction; the trust gauge quantifies the impact in ",
-      "fit$zratio_diag)."
+      "Hierarchical prior specification: building the approximation of the ",
+      "ratio of normalizing constants failed. The fit uses a simpler ",
+      "approximation, which is less accurate. fit$zratio_diag reports a check ",
+      "of its accuracy."
     )
   }
 }

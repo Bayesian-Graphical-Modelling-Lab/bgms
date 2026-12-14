@@ -519,12 +519,13 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
     (alpha < .zratio_constants_shape_lo ||
       alpha > .zratio_constants_shape_hi)) {
     warning(
-      "Z-ratio constants at diagonal shape ", format(alpha),
-      " lie outside the certified range [",
+      "Hierarchical prior specification: the shape of the Gamma prior on the ",
+      "precision diagonal (", format(alpha), ") lies outside the range [",
       format(.zratio_constants_shape_lo), ", ",
       format(.zratio_constants_shape_hi),
-      "]; the fixed quadrature grids are not scored there and may lose ",
-      "accuracy.",
+      "] for which the numerical integration in the approximation of the ",
+      "ratio of normalizing constants was checked. The approximation may be ",
+      "less accurate.",
       call. = FALSE
     )
   }
@@ -540,10 +541,11 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
   if(!is.finite(tail_g) || !is.finite(tail_i) ||
     tail_g > tol_g || tail_i > .zratio_truncation_tol_spike) {
     warning(
-      "Z-ratio pair integrals retain visible mass at the grid edge ",
-      "(delta = ", format(delta), ", eta = ", format(eta),
-      ", shape = ", format(alpha), "); ",
-      "the saddle tables may be truncated.",
+      "Hierarchical prior specification: two integrals in the approximation ",
+      "of the ratio of normalizing constants are computed on a fixed grid, ",
+      "and for this prior (delta = ", format(delta), ", eta = ", format(eta),
+      ", shape = ", format(alpha), ") they are not close to zero at the end ",
+      "of the grid. The approximation may be less accurate.",
       call. = FALSE
     )
   }

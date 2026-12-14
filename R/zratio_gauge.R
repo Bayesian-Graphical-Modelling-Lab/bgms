@@ -172,9 +172,10 @@ summarize_zratio_gauge = function(chains, threshold = 0.01, verbose = TRUE,
   ))
   if(length(keep) == 0) {
     stop(
-      "No Z-ratio trust-gauge output found in the chain outputs. It is ",
-      "recorded only when the hierarchical prior specification is active and ",
-      "the gauge is enabled."
+      "The chain outputs hold no results from the check of the approximation ",
+      "of the ratio of normalizing constants. The check runs only under the ",
+      "hierarchical prior specification and when ",
+      "options(bgms.zratio_gauge_sweeps) is above 0."
     )
   }
   rows = lapply(keep, function(c_idx) {

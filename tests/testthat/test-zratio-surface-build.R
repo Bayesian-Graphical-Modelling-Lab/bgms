@@ -197,13 +197,13 @@ test_that("the build announcement follows the caller, not just the option", {
   )
   expect_message(
     bgms:::zratio_build_surfaces(zc, max_size = 6L, cores = 1L, verbose = TRUE),
-    "Building normalizing-constant corrections"
+    "building the approximation of the ratio of normalizing constants"
   )
 
   # With no verbose argument the option decides.
   expect_message(
     bgms:::zratio_build_surfaces(zc, max_size = 6L, cores = 1L),
-    "Building normalizing-constant corrections"
+    "building the approximation of the ratio of normalizing constants"
   )
   withr::local_options(bgms.verbose = FALSE)
   expect_no_message(
@@ -271,11 +271,11 @@ test_that("an analysis too small to anchor either family builds no surface", {
   for(cap in c(2L, 3L)) {
     expect_null(bgms:::zratio_build_surfaces(zc, max_size = cap, cores = 1L))
   }
-  # The route message says the surface is unnecessary here, not that its build
+  # The message says that no approximation is built here, not that its build
   # failed.
   expect_message(
     bgms:::zratio_surface_fence_message(list(alpha = 1, eta = 1), size = 3L),
-    "none is needed"
+    "no approximation is built"
   )
 })
 
@@ -289,7 +289,7 @@ test_that("a non-unit shape gets a raised anchor budget", {
   expect_equal(bgms:::zratio_anchor_shape_multiplier(0.5), 4L)
 })
 
-test_that("the fence message names the validated shapes and the reason", {
+test_that("the message for a shape below the range names the limit and the fallback", {
   withr::local_options(bgms.verbose = TRUE)
   # Below the range, where the additive kernel is what actually serves. A shape
   # ABOVE the range no longer reaches the additive path at all -- it routes to
@@ -299,13 +299,8 @@ test_that("the fence message names the validated shapes and the reason", {
   # fields are supplied directly; building the cell's constants would cost
   # seconds and none of them are read.
   zc = list(alpha = 0.25, eta = 2)
-  # The claim is the scored points, not the interval they span: the message
-  # must not read as if every shape in between had been measured.
-  expect_message(
-    bgms:::zratio_surface_fence_message(zc),
-    "shapes 0.5, 1, 2, 3 and 5"
-  )
-  expect_message(bgms:::zratio_surface_fence_message(zc), "interpolated, not measured")
+  expect_message(bgms:::zratio_surface_fence_message(zc), "is below 0.5")
+  expect_message(bgms:::zratio_surface_fence_message(zc), "simpler approximation")
 })
 
 test_that("the surface build is invariant to the core count", {

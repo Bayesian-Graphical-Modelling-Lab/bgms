@@ -151,19 +151,19 @@ test_that("the eta > 2 notice fires past the measured range and nowhere inside i
     )
     paste(out, collapse = " ")
   }
-  covered = "measured bound does not cover"
+  not_covered = "may be larger than 0.00028"
 
-  expect_match(said(12, 3), "isolated-edge ratio")
-  expect_match(said(12, 3), covered)
-  expect_match(said(12, 2), "isolated-edge ratio")
-  expect_false(grepl(covered, said(12, 2)))
-  expect_false(grepl(covered, said(12, 1)))
-  # Inside the range a build failure still reports itself as a build failure,
-  # and below the range the additive wording is unchanged and carries no bound.
-  expect_match(said(2, 5), "surface build failed")
-  expect_match(said(0.25, 5), "additive path")
-  expect_false(grepl(covered, said(0.25, 5)))
-  expect_false(grepl("isolated-edge", said(0.25, 5)))
+  expect_match(said(12, 3), "no other edges")
+  expect_match(said(12, 3), not_covered)
+  expect_match(said(12, 2), "no other edges")
+  expect_false(grepl(not_covered, said(12, 2)))
+  expect_false(grepl(not_covered, said(12, 1)))
+  # Inside the range a build failure reports itself as a build failure, and
+  # below the range the message names the simpler approximation and no bound.
+  expect_match(said(2, 5), "ratio of normalizing constants failed")
+  expect_match(said(0.25, 5), "simpler approximation")
+  expect_false(grepl(not_covered, said(0.25, 5)))
+  expect_false(grepl("no other edges", said(0.25, 5)))
 })
 
 test_that("the post-fit notice fires on the counters, and scopes its bound by eta", {
