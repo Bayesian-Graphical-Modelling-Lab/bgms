@@ -121,8 +121,8 @@
 #'   edge moves in which the acceptance probability computed with the
 #'   approximation is compared with the one computed with a Monte Carlo
 #'   estimate of the ratio, and attach the result (see
-#'   \code{\link{summarize_zratio_gauge}}). Problems are printed when
-#'   \code{verbose}. The number of extra sweeps is set by
+#'   \code{\link{summarize_prior_normalizing_ratio_accuracy}}). Problems are
+#'   printed when \code{verbose}. The number of extra sweeps is set by
 #'   \code{options(bgms.zratio_gauge_sweeps)}.
 #' @param delta Non-negative numeric, or \code{NULL} for the dimension-
 #'   adaptive default. Determinant-tilt exponent: multiplies the prior
@@ -168,7 +168,7 @@
 #'     \item{\code{zratio_diagnostics}}{Only with
 #'       \code{spec = "hierarchical"} and \code{zratio_diagnostics = TRUE}:
 #'       the result of that comparison, as returned by
-#'       \code{\link{summarize_zratio_gauge}}.}
+#'       \code{\link{summarize_prior_normalizing_ratio_accuracy}}.}
 #'   }
 #'
 #' @seealso \code{\link{cauchy_prior}}, \code{\link{normal_prior}},
@@ -460,7 +460,7 @@ sample_ggm_prior = function(
       list(colMeans(gamma_offdiag)), ep$edge_prior,
       a = ep$beta_bernoulli_alpha, b = ep$beta_bernoulli_beta
     )
-    out$zratio_diagnostics = summarize_zratio_gauge(
+    out$zratio_diagnostics = summarize_prior_normalizing_ratio_accuracy(
       results,
       verbose = verbose, harm_inputs = harm_inputs
     )

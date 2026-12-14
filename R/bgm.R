@@ -206,8 +206,8 @@
 #'       approximation is compared with the one computed with a Monte Carlo
 #'       estimate of the ratio. The stored draws are not changed. The
 #'       result is returned as \code{fit$zratio_diag} (see
-#'       \code{\link{summarize_zratio_gauge}}), and a flagged chain is
-#'       reported with the other sampler warnings.
+#'       \code{\link{summarize_prior_normalizing_ratio_accuracy}}), and a
+#'       flagged chain is reported with the other sampler warnings.
 #'       \code{options(bgms.zratio_gauge_sweeps = 0L)} turns the extra sweeps
 #'       off, and \code{fit$zratio_diag} is then \code{NULL}.
 #'       Requires a \code{normal_prior()} or \code{cauchy_prior()} interaction

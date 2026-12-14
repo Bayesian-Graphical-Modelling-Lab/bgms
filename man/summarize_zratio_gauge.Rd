@@ -2,7 +2,7 @@
 % Please edit documentation in R/zratio_gauge.R
 \name{summarize_zratio_gauge}
 \alias{summarize_zratio_gauge}
-\title{Summarize the Accuracy of the Hierarchical Prior Approximation}
+\title{Deprecated: Use summarize_prior_normalizing_ratio_accuracy instead}
 \usage{
 summarize_zratio_gauge(
   chains,
@@ -40,113 +40,12 @@ the values seen in fits known to be accurate and in a fit known to be
 biased.}
 }
 \value{
-An invisible named list:
-\describe{
-\item{\code{per_chain}}{Data frame with one row per chain:
-\code{flip_rate} and its \code{flag}; the mean and standard deviation
-of the error of the approximated log ratio (\code{se_mean},
-\code{se_sd}); the Monte Carlo part \code{se_mcse} and the total
-\code{se_se} of the standard error of \code{se_mean}; the Monte Carlo
-error of \code{flip_rate} (\code{noise_floor}); the number of
-moves that qualified (\code{n_ent}), were compared (\code{n_ref})
-and were skipped (\code{n_capped}); the smallest and largest number
-of other variables in a compared move (\code{block_lo},
-\code{block_hi}); \code{amplification} (\code{A} above); \code{kappa}
-(\code{m A}, the predicted shift per unit of error); \code{harm_pred}
-and \code{harm_flag}.}
-\item{\code{threshold}}{The flag threshold on \code{flip_rate}.}
-\item{\code{harm_threshold}}{The flag threshold on \code{harm_pred}.}
-\item{\code{flagged}}{Logical. \code{TRUE} when any chain is flagged on
-either statistic.}
-}
+See \code{\link[=summarize_prior_normalizing_ratio_accuracy]{summarize_prior_normalizing_ratio_accuracy()}}.
 }
 \description{
-Under the hierarchical prior specification the sampler decides
-each edge with an approximation of the ratio of normalizing constants. After
-sampling, each chain runs a few extra sweeps of edge moves. For moves in
-these sweeps, the acceptance probability computed with the approximation is
-compared with the one computed with a Monte Carlo estimate of the ratio.
-The stored draws are not changed. This function reports two statistics per
-chain:
-\describe{
-\item{\code{flip_rate}}{The estimated fraction of edge decisions that
-would come out differently with the Monte Carlo estimate. A chain is
-flagged when
-\code{flip_rate} exceeds \code{threshold} by more than the Monte Carlo
-error of that estimate.}
-\item{\code{harm_pred}}{The predicted shift of the mean posterior
-inclusion probability caused by the measured error. A chain is flagged
-when \code{harm_pred} exceeds \code{harm_threshold} and the measured
-error is more than twice its standard error. It is computed for
-Bernoulli and Beta-Bernoulli edge priors and is \code{NA} otherwise.}
+\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}}
+
+\code{summarize_zratio_gauge()} was renamed to
+\code{\link[=summarize_prior_normalizing_ratio_accuracy]{summarize_prior_normalizing_ratio_accuracy()}}.
 }
-
-The function reads the \code{zratio$gauge} element of each chain's sampler
-output; it does not use the stored draws.
-}
-\details{
-The comparison is made only for an edge move whose ratio depends on two or
-more other variables. For other moves the approximation is exact. In a
-sparse graph few or no moves qualify, and the result can be empty.
-
-Each sweep makes the comparison for a limited number of moves, so in a
-dense graph on many variables these are a small sample: \code{n_ref} of the
-\code{n_ent} that qualify, with the rest counted in \code{n_capped}. An
-error with the same sign for every edge shows up in such a sample. An error
-on a few specific edges may not.
-
-\code{harm_pred} is \code{|mean(m_e s_e)| * A}. Here \code{s_e} is the error
-of the approximated log ratio in compared move \code{e}, and
-\code{m_e = p_e (1 - p_e)}, with \code{p_e} the posterior inclusion
-probability of that edge. \code{A = 1 / (1 - g)} is larger than 1 under a
-Beta-Bernoulli edge prior with parameters \code{a} and \code{b}, where a
-shift in the number of edges also shifts the inclusion probability that is
-learned from them. There \code{g = E m / (theta (1 - theta) (a + b + E))},
-with \code{E} the number of edges, \code{m} the mean of
-\code{p_e (1 - p_e)} over all edges, and \code{theta} the estimated
-inclusion probability. For a fixed inclusion probability \code{g = 0} and
-\code{A = 1}. When the errors per decision are not available,
-\code{|se_mean| * m * A} is used.
-}
-\section{Shapes below 0.5}{
-
-Below a \code{gamma_prior()} shape of 0.5 the fit uses a simpler
-approximation. For an edge whose two variables have many neighbours in
-common it can fail, and that edge decision is then made without the
-ratio. The \code{zratio$counters} element of a chain's output records how
-often this happened (\code{n_collapsed}) and the largest number of common
-neighbours involved (\code{max_collapse_size}), and the fit prints a
-note.
-}
-
-\section{Shapes above 10}{
-
-Above a \code{gamma_prior()} shape of 10 every edge gets the ratio of an
-edge whose two variables have no other edges. \code{zratio$counters}
-records this as \code{n_isolated}, and the fit prints a note. The extra
-sweeps after sampling still run for such a fit.
-}
-
-\examples{
-\donttest{
-draws = sample_ggm_prior(
-  p = 8, n_samples = 100, n_warmup = 200,
-  interaction_prior = normal_prior(scale = 0.5),
-  precision_scale_prior = gamma_prior(shape = 1, rate = 2),
-  spec = "hierarchical", verbose = FALSE
-)
-draws$zratio_diagnostics$per_chain
-}
-
-}
-\seealso{
-\code{\link{sample_ggm_prior}}
-
-Other diagnostics:
-\code{\link[=calibration_check]{calibration_check()}},
-\code{\link[=plot.bgms_calibration]{plot.bgms_calibration()}},
-\code{\link[=print.bgms_calibration]{print.bgms_calibration()}},
-\code{\link[=print.bgms_prior_sensitivity]{print.bgms_prior_sensitivity()}},
-\code{\link[=prior_sensitivity_check]{prior_sensitivity_check()}}
-}
-\concept{diagnostics}
+\keyword{internal}

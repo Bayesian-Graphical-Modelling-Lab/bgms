@@ -117,7 +117,7 @@ test_that("the harm channel computes the documented statistics", {
   E = 190
   th = 0.9
   pip = rep(th, E)
-  s = summarize_zratio_gauge(
+  s = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
     harm_inputs = list(pip = list(pip), a = a, b = b)
@@ -135,7 +135,7 @@ test_that("the harm channel computes the documented statistics", {
   expect_true(s$flagged)
 
   # Fixed inclusion probability: no feedback, amplification 1.
-  s_bern = summarize_zratio_gauge(
+  s_bern = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
     harm_inputs = list(pip = list(pip), a = NULL, b = NULL)
@@ -146,7 +146,7 @@ test_that("the harm channel computes the documented statistics", {
   # Unresolved se (large reference noise) must not flag regardless of size.
   gauge_noisy = gauge
   gauge_noisy$se_mcse = 0.2
-  s_noisy = summarize_zratio_gauge(
+  s_noisy = summarize_prior_normalizing_ratio_accuracy(
     list(list(zratio = list(gauge = gauge_noisy))),
     verbose = FALSE,
     harm_inputs = list(pip = list(pip), a = a, b = b)
@@ -154,7 +154,7 @@ test_that("the harm channel computes the documented statistics", {
   expect_false(s_noisy$per_chain$harm_flag)
 
   # No harm inputs: channel reports NA and never flags.
-  s_off = summarize_zratio_gauge(chains, verbose = FALSE)
+  s_off = summarize_prior_normalizing_ratio_accuracy(chains, verbose = FALSE)
   expect_true(is.na(s_off$per_chain$harm_pred))
   expect_false(s_off$per_chain$harm_flag)
 
@@ -170,7 +170,7 @@ test_that("a flagged chain prints the choice before the advice to compare more m
     pair_m = c(4L, 38L)
   )
   out = capture.output(
-    summarize_zratio_gauge(list(list(zratio = list(gauge = gauge))))
+    summarize_prior_normalizing_ratio_accuracy(list(list(zratio = list(gauge = gauge))))
   )
   txt = paste(out, collapse = " ")
 
@@ -201,11 +201,11 @@ test_that("a clean chain prints nothing", {
     flip_rate = 0.0001, noise_floor = 1e-4, se_mean = 0, se_sd = 0.02,
     se_mcse = 0.002, n_ent = 100, n_ref = 25, n_capped = 0, pair_m = c(3L, 5L)
   )
-  s = summarize_zratio_gauge(list(list(zratio = list(gauge = gauge))))
+  s = summarize_prior_normalizing_ratio_accuracy(list(list(zratio = list(gauge = gauge))))
   expect_false(s$flagged)
   expect_equal(
     capture.output(
-      summarize_zratio_gauge(list(list(zratio = list(gauge = gauge))))
+      summarize_prior_normalizing_ratio_accuracy(list(list(zratio = list(gauge = gauge))))
     ),
     character(0)
   )
@@ -280,7 +280,7 @@ test_that("the harm channel weights errors by per-edge sensitivity", {
   E = 190
   th = 0.9
   pip = rep(th, E)
-  s = summarize_zratio_gauge(
+  s = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
     harm_inputs = list(pip = list(pip), a = a, b = b)
@@ -303,7 +303,7 @@ test_that("the harm channel weights errors by per-edge sensitivity", {
   # Heterogeneous sensitivities: errors on pinned edges must not count.
   pip2 = rep(th, E)
   pip2[1] = 0.999 # edge (0,1) pinned: m_e ~ 0
-  s2 = summarize_zratio_gauge(
+  s2 = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
     harm_inputs = list(pip = list(pip2), a = a, b = b)
@@ -354,7 +354,7 @@ test_that("the harm channel maps audit records onto the correct edge", {
   )
   pip = numeric(21)
   pip[12] = 0.5
-  res = summarize_zratio_gauge(
+  res = summarize_prior_normalizing_ratio_accuracy(
     list(list(zratio = list(gauge = g))),
     verbose = FALSE, harm_inputs = list(pip = list(pip))
   )
@@ -375,7 +375,7 @@ test_that("harm inputs stay aligned when a chain has no gauge output", {
   )
   pip2 = numeric(21)
   pip2[12] = 0.5
-  res = summarize_zratio_gauge(
+  res = summarize_prior_normalizing_ratio_accuracy(
     list(list(), list(zratio = list(gauge = g))),
     verbose = FALSE,
     harm_inputs = list(pip = list(numeric(21), pip2))
@@ -387,7 +387,7 @@ test_that("harm inputs stay aligned when a chain has no gauge output", {
 
 test_that("a mixed hierarchical fit reports harm, not NA (F-022)", {
   skip_on_cran()
-  # The mixed builder used to call summarize_zratio_gauge() without
+  # The mixed builder used to call summarize_prior_normalizing_ratio_accuracy() without
   # harm_inputs, so harm_pred, amplification and kappa were permanently NA on
   # every mixed fit -- the gauge's second channel was dead on that path. The
   # fixture is dense-leaning and evidence-free on the continuous block so the
@@ -439,11 +439,11 @@ test_that("the harm pool can be wider than the audited block", {
   audited = rep(th, 10L) # 5 continuous variables
   pool = rep(th, 45L) # plus 5 discrete: the whole mixed graph
 
-  narrow = summarize_zratio_gauge(
+  narrow = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE, harm_inputs = list(pip = list(audited), a = a, b = b)
   )
-  wide = summarize_zratio_gauge(
+  wide = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
     harm_inputs = list(
@@ -470,7 +470,7 @@ test_that("the harm pool can be wider than the audited block", {
   # Omitting pool_pip must leave the GGM path exactly as it was.
   expect_equal(
     narrow$per_chain,
-    summarize_zratio_gauge(
+    summarize_prior_normalizing_ratio_accuracy(
       chains,
       verbose = FALSE,
       harm_inputs = list(pip = list(audited), a = a, b = b, pool_pip = NULL)

@@ -117,8 +117,8 @@ edge prior (no hyperparameters to correct).}
 edge moves in which the acceptance probability computed with the
 approximation is compared with the one computed with a Monte Carlo
 estimate of the ratio, and attach the result (see
-\code{\link{summarize_zratio_gauge}}). Problems are printed when
-\code{verbose}. The number of extra sweeps is set by
+\code{\link{summarize_prior_normalizing_ratio_accuracy}}). Problems are
+printed when \code{verbose}. The number of extra sweeps is set by
 \code{options(bgms.zratio_gauge_sweeps)}.}
 }
 \value{
@@ -156,7 +156,7 @@ matrix (\code{n_samples x p}) of sampled cluster allocations
 \item{\code{zratio_diagnostics}}{Only with
 \code{spec = "hierarchical"} and \code{zratio_diagnostics = TRUE}:
 the result of that comparison, as returned by
-\code{\link{summarize_zratio_gauge}}.}
+\code{\link{summarize_prior_normalizing_ratio_accuracy}}.}
 }
 }
 \description{

@@ -118,8 +118,10 @@
 #' @seealso \code{\link{sample_ggm_prior}}
 #' @family diagnostics
 #' @export
-summarize_zratio_gauge = function(chains, threshold = 0.01, verbose = TRUE,
-                                  harm_inputs = NULL, harm_threshold = 0.02) {
+summarize_prior_normalizing_ratio_accuracy = function(
+  chains, threshold = 0.01, verbose = TRUE,
+  harm_inputs = NULL, harm_threshold = 0.02
+) {
   # Keep the original chain indices: harm_inputs$pip is positional over ALL
   # chains, so a chain without gauge output (e.g. an interrupt during another
   # chain's sweeps) must not shift the pip alignment of the chains after it.
@@ -304,6 +306,34 @@ summarize_zratio_gauge = function(chains, threshold = 0.01, verbose = TRUE,
   ))
 }
 
+
+#' @title Deprecated: Use summarize_prior_normalizing_ratio_accuracy instead
+#'
+#' @description
+#' `r lifecycle::badge("deprecated")`
+#'
+#' `summarize_zratio_gauge()` was renamed to
+#' [summarize_prior_normalizing_ratio_accuracy()].
+#'
+#' @inheritParams summarize_prior_normalizing_ratio_accuracy
+#'
+#' @return See [summarize_prior_normalizing_ratio_accuracy()].
+#'
+#' @keywords internal
+#' @export
+summarize_zratio_gauge = function(chains, threshold = 0.01, verbose = TRUE,
+                                  harm_inputs = NULL, harm_threshold = 0.02) {
+  lifecycle::deprecate_warn(
+    "0.2.0.1", "summarize_zratio_gauge()",
+    "summarize_prior_normalizing_ratio_accuracy()"
+  )
+  summarize_prior_normalizing_ratio_accuracy(
+    chains,
+    threshold = threshold, verbose = verbose,
+    harm_inputs = harm_inputs, harm_threshold = harm_threshold
+  )
+}
+
 # TRUE if any chain carries recorded trust-gauge output, i.e. the in-chain gauge
 # actually ran. Lets callers skip the summary (which errors on empty input) when
 # the gauge is disabled (options(bgms.zratio_gauge_sweeps = 0)).
@@ -444,7 +474,7 @@ zratio_collapse_notice = function(chains) {
       "constants failed in %s edge decisions after warmup (%s in the whole ",
       "run), and those decisions were made without the ratio. The largest ",
       "number of common neighbours involved was %d. See ",
-      "?summarize_zratio_gauge, section 'Shapes below 0.5'."
+      "?summarize_prior_normalizing_ratio_accuracy, section 'Shapes below 0.5'."
     ),
     format(.zratio_surface_shape_lo),
     format(n_ret, big.mark = ",", scientific = FALSE),
@@ -537,8 +567,9 @@ zratio_extrapolation_notice = function(chains) {
 # ------------------------------------------------------------------------------
 # zratio_harm_inputs
 # ------------------------------------------------------------------------------
-# Assembles the harm_inputs argument of summarize_zratio_gauge from per-chain
-# edge-inclusion probabilities and the edge-prior identity. The harm channel is
+# Assembles the harm_inputs argument of
+# summarize_prior_normalizing_ratio_accuracy() from per-chain edge-inclusion
+# probabilities and the edge-prior identity. The harm channel is
 # defined for the Bernoulli (fixed inclusion probability, no feedback) and
 # Beta-Bernoulli (sampled inclusion probability) edge priors; for any other
 # prior the channel is disabled (NULL return).
