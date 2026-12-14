@@ -184,16 +184,16 @@ test_that("the post-fit notice fires on the counters, and scopes its bound by et
   routed = list(list(zratio = list(counters = list(
     n_isolated = 1200, n_pred = 0, n_add = 0
   ))))
-  covered = "measured bound does not cover"
+  not_covered = "where the change may be larger"
 
-  expect_match(said(routed, 2), "isolated-edge normalizer ratio")
-  expect_match(said(routed, 2), "1,200 edge evaluations")
-  expect_match(said(routed, 2), "0.00028 nats")
-  expect_false(grepl(covered, said(routed, 2)))
-  expect_match(said(routed, 4), covered)
-  expect_false(grepl("0.00028 nats", said(routed, 4)))
+  expect_match(said(routed, 2), "no other edges")
+  expect_match(said(routed, 2), "1,200 edge decisions")
+  expect_match(said(routed, 2), "by at most 0.00028")
+  expect_false(grepl(not_covered, said(routed, 2)))
+  expect_match(said(routed, 4), not_covered)
+  expect_false(grepl("by at most 0.00028", said(routed, 4)))
   # A non-finite rate cannot be shown to be covered, so it is not claimed to be.
-  expect_match(said(routed, NA_real_), covered)
+  expect_match(said(routed, NA_real_), not_covered)
 
   # Silent where the route was not taken, and on chain output that predates the
   # counter: a missing tally is not a tally of zero to be reported either way.
@@ -288,11 +288,10 @@ test_that("the collapse notice fires on the counters and is silent otherwise", {
     n_collapsed_retained = 900, max_collapse_size_retained = 21, n_add = 5000
   ))))
   txt = said(hit)
-  expect_match(txt, "900 edge evaluations in the retained sweeps")
-  expect_match(txt, "21 variables")
-  expect_match(txt, "1,400 such evaluations over the whole run")
-  expect_match(txt, "discarded rather than approximated")
-  expect_match(txt, "12 and 32 common-neighbour variables")
+  expect_match(txt, "900 edge decisions after warmup")
+  expect_match(txt, "common neighbours involved was 21")
+  expect_match(txt, "1,400 in the whole run")
+  expect_match(txt, "made without the ratio")
   expect_match(txt, "summarize_zratio_gauge")
 
   # Warmup-only: the sampler starts from a complete graph, so an oversized
@@ -304,10 +303,9 @@ test_that("the collapse notice fires on the counters and is silent otherwise", {
     n_collapsed_retained = 0, max_collapse_size_retained = 0, n_add = 5000
   ))))
   wtxt = said(warm)
-  expect_match(wtxt, "during warmup only")
-  expect_match(wtxt, "stored draws are unaffected")
-  expect_match(wtxt, "discarded rather than approximated")
-  expect_false(grepl("retained sweeps the hierarchical", wtxt))
+  expect_match(wtxt, "1,400 edge decisions, all during warmup")
+  expect_match(wtxt, "No decision after warmup was affected")
+  expect_false(grepl("edge decisions after warmup", wtxt))
 
   # Silent where nothing collapsed, and on chain output that predates the
   # counter -- a missing tally is not a tally of zero to be reported.
@@ -353,5 +351,5 @@ test_that("a fit past the shape range reports the isolated-edge counter", {
       invokeRestart("muffleMessage")
     }
   )
-  expect_match(paste(out, collapse = " "), "isolated-edge normalizer ratio")
+  expect_match(paste(out, collapse = " "), "no other edges")
 })

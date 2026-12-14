@@ -246,56 +246,55 @@ summarize_zratio_gauge = function(chains, threshold = 0.01, verbose = TRUE,
   per_chain = do.call(rbind, rows)
   flagged = any(per_chain$flag) || any(per_chain$harm_flag)
 
-  # Print flagged chains under a single header, matching the NUTS-issues block
-  # (cat/stdout, one bullet per chain), then one shared advice block. The
-  # vignette pointer is emitted once by the output builder as a shared footer,
-  # not here. The advice leads with the decision the flag actually poses --
-  # accept the approximation or refit under the joint specification -- and puts
-  # the larger audit after it, as the measurement that says whether the flag is
-  # noise. It never proposes an automatic switch: the joint specification is a
-  # different model, not a more accurate version of this one, and is labelled
-  # as such.
+  # Print the flagged chains under one header, as cat() output with one bullet
+  # per chain like the NUTS block, followed by one block of advice. The
+  # vignette pointer is printed once by the output builder.
   if(verbose && flagged && isTRUE(getOption("bgms.verbose", TRUE))) {
-    audit = function(pc) {
-      blocks = if(is.na(pc$block_lo)) {
-        ""
-      } else {
-        sprintf("; mediating blocks %d-%d variables", pc$block_lo, pc$block_hi)
-      }
-      sprintf(
-        "audited %d of %d non-trivial edge moves%s",
-        pc$n_ref, pc$n_ent, blocks
-      )
-    }
-    cat("Graph-prior approximation issues:\n")
+    count = function(x) format(x, big.mark = ",", scientific = FALSE)
+    cat(
+      "Hierarchical prior specification, accuracy of the approximation of the\n",
+      "ratio of normalizing constants:\n",
+      sep = ""
+    )
     for(i in seq_len(nrow(per_chain))) {
       pc = per_chain[i, ]
+      compared = sprintf(
+        "%s of %s moves compared", count(pc$n_ref), count(pc$n_ent)
+      )
       if(pc$flag) {
         cat(sprintf(
           paste0(
-            "  - Chain %d: %.1f%% of edge-toggle decisions in the ",
-            "approximate chain differ from the exact reference (%s).\n"
+            "  - Chain %d: an estimated %.1f%% of edge decisions would come ",
+            "out differently with a Monte Carlo estimate of the ratio (%s%s).\n"
           ),
-          pc$chain, 100 * pc$flip_rate, audit(pc)
+          pc$chain, 100 * pc$flip_rate, compared,
+          if(is.na(pc$block_lo)) {
+            ""
+          } else {
+            sprintf(
+              ", with %d to %d other variables involved",
+              pc$block_lo, pc$block_hi
+            )
+          }
         ))
       }
       if(pc$harm_flag) {
         cat(sprintf(
           paste0(
-            "  - Chain %d: the approximation shifts the inclusion ",
-            "probabilities by an estimated %.2f (%s).\n"
+            "  - Chain %d: the approximation shifts the mean inclusion ",
+            "probability by an estimated %.2f (%s).\n"
           ),
-          pc$chain, pc$harm_pred, audit(pc)
+          pc$chain, pc$harm_pred, compared
         ))
       }
     }
     cat(
-      "  The decision is whether to accept the approximation or to refit with\n",
-      "  precision_graph_prior = \"joint\". That avoids the approximation but\n",
-      "  targets a different model: its graph marginal is the edge prior\n",
-      "  reweighted by the per-graph normalizer, not the edge prior itself.\n",
-      "  Raising options(bgms.zratio_gauge_sweeps) and refitting audits more\n",
-      "  edge moves, which tells you first whether the flag is noise.\n",
+      "  The choice is to accept the approximation or to refit with\n",
+      "  precision_graph_prior = \"joint\". The joint setting uses no\n",
+      "  approximation, but it is a different model, in which the prior on\n",
+      "  graphs is not the edge prior. To see first whether the flag is Monte\n",
+      "  Carlo error, raise options(bgms.zratio_gauge_sweeps) and refit, so\n",
+      "  that more moves are compared.\n",
       sep = ""
     )
   }
@@ -371,26 +370,25 @@ zratio_isolated_route_notice = function(chains, eta) {
   covered = is.finite(eta) && eta <= .zratio_mediation_off_eta_hi
   message(sprintf(
     paste0(
-      "Note: the precision diagonal's Gamma shape is past the range the ",
-      "hierarchical prior's edge correction is scored on, so all %s edge ",
-      "evaluations in this fit used the isolated-edge normalizer ratio with ",
-      "the mediating correction switched off. That value is exact for an edge ",
-      "with no mediating structure, so the whole error is the mediating ",
-      "correction it leaves out. %s"
+      "Note: under the hierarchical prior specification, the shape of the ",
+      "Gamma prior on the precision diagonal is above %s, the largest shape ",
+      "at which the approximation of the ratio of normalizing constants was ",
+      "compared with an MCMC reference. All %s edge decisions in this fit ",
+      "used the ratio of an edge whose two variables have no other edges. %s"
     ),
+    format(.zratio_surface_shape_hi),
     format(n_iso, big.mark = ",", scientific = FALSE),
     if(covered) {
       paste0(
-        "At this diagonal rate that correction was measured against a ",
-        "block-Gibbs reference at no more than 0.00028 nats, roughly a tenth ",
-        "of the 0.003 nats the correction is held to inside its range."
+        "Computed by MCMC at shapes 12, 15 and 20, this changed the log ",
+        "ratio by at most 0.00028."
       )
     } else {
       sprintf(
         paste0(
-          "That correction grows with the diagonal rate and was measured only ",
-          "at rates up to %s; this fit runs at %s, so the measured bound does ",
-          "not cover it."
+          "The computations that gave 0.00028 for this change were done for ",
+          "eta up to %s, and this fit has eta = %s, where the change may be ",
+          "larger."
         ),
         format(.zratio_mediation_off_eta_hi), format(eta)
       )
@@ -408,9 +406,6 @@ zratio_isolated_route_notice = function(chains, eta) {
 # accumulated first moment is not positive, which happens on a common-neighbour
 # mediating block once the (negative) edge constant outruns the node constant.
 # The engine tallies each occurrence, so this reports what the chains did.
-#
-# The wording says "discarded", not "approximated", because that is what
-# happened: the correction contributed nothing to those edge decisions.
 #
 # No share of evaluations is quoted. The obvious denominator, `n_add`, counts
 # gauge-sweep evaluations while `n_collapsed` deliberately does not, so a ratio
@@ -430,49 +425,40 @@ zratio_collapse_notice = function(chains) {
   if(n_collapsed <= 0) {
     return(invisible(FALSE))
   }
-  max_size = max(vapply(counters, zratio_counter, numeric(1), "max_collapse_size"))
   n_ret = sum(vapply(counters, zratio_counter, numeric(1), "n_collapsed_retained"))
   max_ret = max(vapply(
     counters, zratio_counter, numeric(1),
     "max_collapse_size_retained"
   ))
-  limitation = paste0(
-    "This is a known limitation of the additive kernel, which serves a Gamma ",
-    "diagonal shape below 0.5. The block size at which it discards the ratio ",
-    "depends on the cell and on the determinant-tilt exponent `delta`, and was ",
-    "measured between about 12 and 32 common-neighbour variables; at the ",
-    "default delta it is out of reach on small models and reachable from a few ",
-    "tens of variables upward. See ?summarize_zratio_gauge, section 'Shapes ",
-    "below 0.5'."
-  )
   if(n_ret <= 0) {
-    # Complete-graph initialization guarantees oversized blocks early on, so a
-    # warmup-only collapse says nothing about the posterior. Saying so is the
-    # difference between a notice and a false alarm.
+    # The sampler starts from the complete graph, so a failure during warmup
+    # only says nothing about the stored draws.
     message(sprintf(
       paste0(
-        "Note: the hierarchical prior's additive correction collapsed on %s ",
-        "edge evaluations during warmup only, and the normalizer ratio was ",
-        "discarded rather than approximated there (largest common-neighbour ",
-        "block involved: %d variables); no retained sweep collapsed. The ",
-        "sampler starts from a complete graph, so this is the initial ",
-        "transient and the stored draws are unaffected. %s"
+        "Note: under the hierarchical prior specification with a Gamma shape ",
+        "below %s, the simpler approximation of the ratio of normalizing ",
+        "constants failed in %s edge decisions, all during warmup. The ",
+        "sampler starts from the complete graph, so this can happen early in ",
+        "warmup. No decision after warmup was affected."
       ),
-      format(n_collapsed, big.mark = ",", scientific = FALSE),
-      as.integer(max_size), limitation
+      format(.zratio_surface_shape_lo),
+      format(n_collapsed, big.mark = ",", scientific = FALSE)
     ))
     return(invisible(TRUE))
   }
   message(sprintf(
     paste0(
-      "Note: on %s edge evaluations in the retained sweeps the hierarchical ",
-      "prior's additive correction collapsed, and the normalizer ratio was ",
-      "discarded rather than approximated (largest common-neighbour block ",
-      "involved: %d variables; %s such evaluations over the whole run). Edge ",
-      "decisions on those blocks were made with no correction at all. %s"
+      "Note: under the hierarchical prior specification with a Gamma shape ",
+      "below %s, the simpler approximation of the ratio of normalizing ",
+      "constants failed in %s edge decisions after warmup (%s in the whole ",
+      "run), and those decisions were made without the ratio. The largest ",
+      "number of common neighbours involved was %d. See ",
+      "?summarize_zratio_gauge, section 'Shapes below 0.5'."
     ),
-    format(n_ret, big.mark = ",", scientific = FALSE), as.integer(max_ret),
-    format(n_collapsed, big.mark = ",", scientific = FALSE), limitation
+    format(.zratio_surface_shape_lo),
+    format(n_ret, big.mark = ",", scientific = FALSE),
+    format(n_collapsed, big.mark = ",", scientific = FALSE),
+    as.integer(max_ret)
   ))
   invisible(TRUE)
 }
@@ -515,14 +501,20 @@ zratio_extrapolation_notice = function(chains) {
     function(ct) all(c("n_pred_retained", "n_extrap_retained") %in% names(ct)),
     logical(1)
   ))
+  built_for = paste0(
+    "involved more variables than the approximation of the ratio of ",
+    "normalizing constants was built for (the largest involved %d)."
+  )
+  compares = paste0(
+    "fit$zratio_diag reports how the approximation compares with a Monte ",
+    "Carlo estimate of the ratio in this fit."
+  )
   if(!has_split) {
     message(sprintf(
       paste0(
-        "Note: %.1f%% of the hierarchical prior's edge-correction evaluations ",
-        "used a mediating block beyond its anchored size range (largest %d ",
-        "variables). The correction is extended along the surface's own ",
-        "boundary slope there. The trust gauge reports the measured ",
-        "sensitivity per chain in fit$zratio_diag."
+        "Note: under the hierarchical prior specification, %.1f%% of the edge ",
+        "decisions ", built_for, " The approximation is extended to those ",
+        "sizes. ", compares
       ),
       if(n_pred > 0) 100 * n_extrap / n_pred else NA_real_, as.integer(max_all)
     ))
@@ -531,11 +523,10 @@ zratio_extrapolation_notice = function(chains) {
   if(n_extrap_ret <= 0) {
     message(sprintf(
       paste0(
-        "Note: the hierarchical prior's edge correction was extended beyond ",
-        "its anchored size range during warmup only (%.1f%% of warmup ",
-        "evaluations, largest block %d variables); no retained sweep did. The ",
-        "sampler starts from a complete graph, so this is the initial ",
-        "transient and the stored draws are unaffected."
+        "Note: under the hierarchical prior specification, %.1f%% of the edge ",
+        "decisions during warmup ", built_for, " No decision after warmup ",
+        "did. The sampler starts from the complete graph, so this can happen ",
+        "early in warmup."
       ),
       pct_warm, as.integer(max_all)
     ))
@@ -543,18 +534,13 @@ zratio_extrapolation_notice = function(chains) {
   }
   message(sprintf(
     paste0(
-      "Note: %.1f%% of the hierarchical prior's edge-correction evaluations in ",
-      "the retained sweeps used a mediating block beyond its anchored size ",
-      "range (largest %d variables; warmup %.1f%%). The correction is extended ",
-      "along the surface's own boundary slope there, which was measured against ",
-      "a block-Gibbs reference at blocks of 90 to 150 variables at a median of ",
-      "0.0006 nats and at most 0.0011 for common-neighbour blocks, and a median ",
-      "of 0.0043 and at most 0.0060 for bipartite ones, against about 0.003 ",
-      "inside the anchored range. Sparse graphs never ",
-      "reach this. The trust gauge reports the measured sensitivity per chain ",
-      "in fit$zratio_diag."
+      "Note: under the hierarchical prior specification, %.1f%% of the edge ",
+      "decisions after warmup (%.1f%% during warmup) ", built_for,
+      " The approximation is extended to those sizes. Compared with an MCMC ",
+      "reference at 90 to 150 variables, the extension differed by at most ",
+      "0.006 on the log scale. ", compares
     ),
-    pct_ret, as.integer(max_ret), pct_warm
+    pct_ret, pct_warm, as.integer(max_ret)
   ))
   invisible(TRUE)
 }
