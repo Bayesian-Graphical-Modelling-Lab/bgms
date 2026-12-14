@@ -192,14 +192,9 @@ zratio_pair_integrals = function(
 zratio_saddle_grid = function(
   pair, Cmax = 40, nc = 8001L, Tmax = 160, nt = 801L
 ) {
-  # Producer/consumer domains must meet. pair$g and pair$ispike interpolate a
-  # table on [0, cmax]; read past it they clamp to the edge value, silently
-  # substituting a plateau for a decaying tail. That is what happened here: the
-  # table ended at 18 while this integration ran to 40, so 22 units of the
-  # saddle integrand carried the edge value instead of real decay, biasing
-  # ihat/ghat by ~2e-6 in every cell. The clamp is invisible at the call site,
-  # so the compatibility is asserted where the two grids meet rather than left
-  # to whoever next edits either constant.
+  # pair$g and pair$ispike interpolate a table on [0, cmax] and return its
+  # last value beyond cmax, so the integration below must stay inside the
+  # table.
   if(max(pair$cg) < Cmax) {
     stop(
       "The pair table covers [0, ", format(max(pair$cg)),
@@ -476,16 +471,12 @@ zratio_eta = function(pairwise_scale, scale_rate, scale_eta = NA_real_) {
 # than once (sampler dispatch and diagnostics assembly).
 zratio_constants_cache = new.env(parent = emptyenv())
 
-# Full fit-time constant set for one (delta, eta, alpha, slab) cell. The
-# estimator is defined in the standardized frame, so the slab has unit
-# scale and the diagonal rate is eta: the internal channel builders are
-# evaluated at sigma = 1, beta = eta (the frame the quadrature grids are
-# sized for), and no other scale is representable. addc[1..6] (R indexing)
-# = (w1, w2, ce1, ce2, cb1, cb2), plus the saddle grid and
-# psi0 = I_spike(0)/G(0); these six additive constants are the whole addc
-# vector the engine reads. The clique-2 channel draws seeded Monte Carlo
-# samples, so the caller's RNG state is saved and restored. Results are served
-# from a session cache keyed on the cell.
+# Constants of the approximation for one prior setting (delta, eta, alpha,
+# slab): the six constants addc = (w1, w2, ce1, ce2, cb1, cb2), the two
+# transform tables on the t-grid, and psi0 = I_spike(0) / G(0). Computed at
+# slab scale 1 and diagonal rate eta. One part uses seeded Monte Carlo draws,
+# so the caller's RNG state is saved and restored. Results are cached per
+# setting for the session.
 zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
   slab = match.arg(slab, c("normal", "cauchy"))
   sigma = 1

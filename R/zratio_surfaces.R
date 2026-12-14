@@ -151,14 +151,6 @@ zratio_fit_surface_family = function(anchors) {
   )
 }
 
-# Build both family surfaces (CN + bipartite) for one analysis. `zc` is the
-# fit-time cell (zratio_cell_constants). Built for the Normal slab and for the
-# Cauchy slab (a scale-mixture of normals the oracle draws directly, so the same
-# anchor machinery covers it). Fenced to the supported Gamma-shape range: a
-# shape outside it returns NULL and the engine keeps the additive path.
-# max_size caps the anchor sizes at the reachable giant; components larger than
-# the trained hull clamp to its edge at deploy. The anchor grids come from
-# zratio_anchor_grids. Returns list(cn = <family>, bip = <family>) or NULL.
 # Session cache for the one-time surface build. The surface depends only on the
 # fit cell (delta, eta, alpha, slab) and the size cap, never on the data, so it
 # is built once per cell and reused. Backed by disk (same directory and toggle
@@ -373,6 +365,13 @@ zratio_anchor_grids_empty = function(cap) {
 # the cap cannot drift between them.
 .zratio_surface_size_cap = 80L
 
+# Fits the two functions, one per kind of component, that predict a
+# component's two moments from its size and density, for the constants `zc`
+# from zratio_cell_constants(). Returns list(cn = <family>, bip = <family>),
+# or NULL when the shape is outside
+# [.zratio_surface_shape_lo, .zratio_surface_shape_hi] or max_size is too
+# small to fit them. max_size is the largest component size the two functions
+# are fitted on.
 # `verbose` governs the build announcement and the completion line. It
 # defaults to the bgms.verbose option; zratio_attach_surface passes the fit's
 # own flag.
@@ -572,13 +571,8 @@ zratio_surface_build_cores = function(fit_cores) {
   normalize_parallel_cores(cores)
 }
 
-# Message the route taken when no surface is attached. Four cases, and they are
-# different claims, so they get different wordings: a shape past the top of the
-# validated range (isolated-edge routing, bounded), a shape below it (additive
-# path, unchanged), an analysis too small to anchor either family (additive
-# path, exact there), or a failed build inside the range (which must not
-# downgrade the fit silently). Shared by every sampler call site so the wordings
-# cannot drift apart.
+# Prints why no approximation was built: the shape is above the checked range,
+# below it, there are too few variables, or the build failed.
 #
 # @param zc    Cell constants.
 # @param size  Size cap the build was asked for; NA when unknown, which skips
