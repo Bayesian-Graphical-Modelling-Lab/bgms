@@ -135,7 +135,7 @@ test_that("a fixed graph runs the joint path exactly", {
   )
   # The surface build is skipped, not merely quiet: there are no edge moves to
   # approximate, so the fit must not pay for it.
-  expect_false(any(grepl("Building normalizing-constant", msgs, fixed = TRUE)))
+  expect_false(any(grepl("building the approximation", msgs, fixed = TRUE)))
   expect_length(msgs, 0L)
   # The trust gauge is skipped for the same reason -- nothing to audit.
   expect_null(fit_h@zratio_diag)

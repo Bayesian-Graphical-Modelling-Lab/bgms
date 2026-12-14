@@ -32,14 +32,16 @@ test_that("a warmup-only transient is reported as one", {
     n_pred_retained = 2000, n_extrap_retained = 0,
     max_extrap_size_retained = 0
   )
+  # 600 of the 3000 warmup evaluations, and the note says that no decision
+  # after warmup was involved, not that 12% of the run was.
   expect_message(
     bgms:::zratio_extrapolation_notice(chains),
-    "during warmup only"
+    "20.0% of the edge decisions during warmup"
   )
-  # 600 of the 3000 warmup evaluations, and the stored draws are called out as
-  # unaffected rather than the run being reported at 12%.
-  expect_message(bgms:::zratio_extrapolation_notice(chains), "20.0% of warmup")
-  expect_message(bgms:::zratio_extrapolation_notice(chains), "stored draws are unaffected")
+  expect_message(
+    bgms:::zratio_extrapolation_notice(chains),
+    "No decision after warmup did"
+  )
 })
 
 test_that("a retained share is quoted with warmup in brackets", {
@@ -49,15 +51,13 @@ test_that("a retained share is quoted with warmup in brackets", {
     max_extrap_size_retained = 96
   )
   # Retained: 100 / 2000 = 5.0%. Warmup: (900 - 100) / (5000 - 2000) = 26.7%.
-  expect_message(bgms:::zratio_extrapolation_notice(chains), "5.0% of the hierarchical")
-  expect_message(bgms:::zratio_extrapolation_notice(chains), "warmup 26.7%")
-  # The retained maximum, not the warmup one, sizes the reported block.
-  expect_message(bgms:::zratio_extrapolation_notice(chains), "largest 96 variables")
-  # The measured band statistics replace the old vague "can slightly reduce
-  # accuracy", and the notice quotes a median and a maximum rather than a bare
-  # figure a reader would take for a bound.
-  expect_message(bgms:::zratio_extrapolation_notice(chains), "median of 0.0006 nats")
-  expect_message(bgms:::zratio_extrapolation_notice(chains), "at most 0.0060")
+  expect_message(
+    bgms:::zratio_extrapolation_notice(chains),
+    "5.0% of the edge decisions after warmup"
+  )
+  expect_message(bgms:::zratio_extrapolation_notice(chains), "26.7% during warmup")
+  # The maximum after warmup, not the one during warmup, is the size reported.
+  expect_message(bgms:::zratio_extrapolation_notice(chains), "the largest involved 96")
 })
 
 test_that("counters missing the retained split claim no phase", {
@@ -71,7 +71,7 @@ test_that("counters missing the retained split claim no phase", {
   # call would let the notice itself through to the console, since a filtered
   # expectation only intercepts the messages it matches.
   msg = capture_messages(bgms:::zratio_extrapolation_notice(legacy))
-  expect_match(msg, "12.0% of the hierarchical", all = FALSE)
+  expect_match(msg, "12.0% of the edge decisions involved", all = FALSE)
   expect_no_match(msg, "warmup")
 })
 
@@ -100,7 +100,7 @@ test_that("the retained split reaches R from a fit past the size cap", {
   )
   # The complete-graph init guarantees warmup extrapolation past the cap, so the
   # notice fires and its phase split proves the counters reached R.
-  hit = grep("anchored size range", msgs, value = TRUE)
+  hit = grep("was built for", msgs, value = TRUE)
   expect_length(hit, 1L)
   expect_match(hit, "warmup")
 })

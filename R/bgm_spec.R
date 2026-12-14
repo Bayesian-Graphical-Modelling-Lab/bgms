@@ -238,9 +238,7 @@ validate_bgm_spec = function(spec) {
 # specification the graph marginal is pi(Gamma) * Z(Gamma), the edge prior
 # reweighted by the per-graph normalizer of the tilted precision prior, so the
 # realized edge-inclusion prior is not the nominal one whatever the edge prior
-# is (a uniform Beta-Bernoulli at three variables realizes ~0.37; a fixed
-# bernoulli_prior(0.5) at delta = 0 realizes ~0.27; the magnitudes are in
-# ?bgm). Fires whenever a continuous precision block is under edge selection,
+# is. Fires whenever a continuous precision block is under edge selection,
 # with two wordings: a learned inclusion probability (Beta-Bernoulli, SBM) gets
 # the corrected hyperparameter update, which is coherent with the joint model
 # but does not restore the nominal prior; a fixed one has nothing to absorb the
@@ -265,22 +263,21 @@ zratio_joint_realized_prior_notice = function(precision_graph_prior, model_type,
   }
   learned = edge_prior %in% c("Beta-Bernoulli", "Stochastic-Block")
   message(
-    "Joint precision-graph specification: the realized edge-inclusion prior ",
-    "is the edge prior reweighted by the per-graph normalizer, not the ",
-    "nominal edge prior",
+    "Joint specification: the prior on graphs is the edge prior multiplied by ",
+    "a normalizing constant that depends on the graph, so the prior ",
+    "probability that an edge is included is not the one the edge prior ",
+    "states. ",
     if(learned) {
       paste0(
-        " (the hyperparameter update is corrected, so it stays coherent with ",
-        "the joint model, but the realized prior still differs). "
+        "The updates of the hyperparameters are corrected for this, but the ",
+        "prior inclusion probability still differs. "
       )
     } else {
-      paste0(
-        " (the inclusion probability is fixed, so nothing absorbs the tilt ",
-        "and no correction applies). "
-      )
+      "The inclusion probability is fixed, so there is nothing to correct. "
     },
-    "Use extract_prior_inclusion_probabilities() to read the realized prior, ",
-    "or precision_graph_prior = \"hierarchical\" to target the nominal one."
+    "Use extract_prior_inclusion_probabilities() to get the prior inclusion ",
+    "probabilities, or precision_graph_prior = \"hierarchical\" to get the ",
+    "ones the edge prior states."
   )
   invisible(TRUE)
 }

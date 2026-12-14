@@ -1,150 +1,108 @@
-#' @title Summarize the Hierarchical Prior Trust Gauge
+#' @title Summarize the Accuracy of the Hierarchical Prior Approximation
 #'
-#' @description Reports the per-chain trust gauge for the hierarchical graph
-#' prior. Under that prior the sampler decides each edge with a fast
-#' approximation; in a set of assessment sweeps after sampling the gauge redoes
-#' a subset of each chain's own edge decisions with the exact calculation and
-#' records two statistics per chain:
+#' @description Under the hierarchical prior specification the sampler decides
+#' each edge with an approximation of the ratio of normalizing constants. After
+#' sampling, each chain runs a few extra sweeps of edge moves. For moves in
+#' these sweeps, the acceptance probability computed with the approximation is
+#' compared with the one computed with a Monte Carlo estimate of the ratio.
+#' The stored draws are not changed. This function reports two statistics per
+#' chain:
 #' \describe{
-#'   \item{\code{flip_rate}}{The fraction of add/remove decisions that would
-#'     come out differently under the exact calculation. A chain is flagged on
-#'     this channel when \code{flip_rate} exceeds the tolerance by more than
-#'     the exact reference's own Monte-Carlo noise. This channel detects error
-#'     that changed decisions the chain actually made; it is insensitive to a
-#'     small coherent error at chains whose decisions are far from their
-#'     accept/reject boundaries.}
-#'   \item{\code{harm_pred}}{The projected distortion of the mean posterior
-#'     inclusion probability under the measured approximation error, a
-#'     first-order (linear-response) quantity targeted at coherent error:
-#'     \code{harm_pred = |mean(m_e s_e)| * A}, where \code{s_e} is the signed
-#'     log-ratio error of audited edge \code{e} against the exact reference,
-#'     \code{m_e = p_e (1 - p_e)} is that edge's inclusion sensitivity, and
-#'     \code{A = 1 / (1 - g)} is the inclusion-probability feedback
-#'     amplification with linearized gain
-#'     \code{g = E m / (theta (1 - theta) (a + b + E))},
-#'     \code{m = mean(p_e (1 - p_e))} over all edges, under a Beta-Bernoulli
-#'     edge prior (for a fixed inclusion probability \code{g = 0}, so
-#'     \code{A = 1}). When the per-pair audit stream is unavailable the
-#'     unweighted form \code{|se_mean| * m * A} is used. A chain is flagged
-#'     on this channel when \code{harm_pred} exceeds the tolerance and the
-#'     weighted error is resolved above twice its standard error (per-edge
-#'     cluster-robust spread plus the reference Monte-Carlo noise). This
-#'     channel detects coherent error whose equilibrium effect exceeds the
-#'     tolerance even when no individual decision visibly flips; it targets
-#'     the mean-inclusion shift and does not bound edge-specific distortions
-#'     that cancel in the mean. It is computed for Bernoulli and
-#'     Beta-Bernoulli edge priors; under other priors it is \code{NA}.}
+#'   \item{\code{flip_rate}}{The estimated fraction of edge decisions that
+#'     would come out differently with the Monte Carlo estimate. A chain is
+#'     flagged when
+#'     \code{flip_rate} exceeds \code{threshold} by more than the Monte Carlo
+#'     error of that estimate.}
+#'   \item{\code{harm_pred}}{The predicted shift of the mean posterior
+#'     inclusion probability caused by the measured error. A chain is flagged
+#'     when \code{harm_pred} exceeds \code{harm_threshold} and the measured
+#'     error is more than twice its standard error. It is computed for
+#'     Bernoulli and Beta-Bernoulli edge priors and is \code{NA} otherwise.}
 #' }
 #'
-#' The gauge reads the \code{zratio$gauge} block that the sampler attaches
-#' under the hierarchical prior; it does not re-scan the stored draws.
+#' The function reads the \code{zratio$gauge} element of each chain's sampler
+#' output; it does not use the stored draws.
 #'
 #' @details
-#' The gauge audits only the edge moves whose mediating block is non-trivial
-#' (two or more variables). On a sparse posterior no block reaches that size,
-#' the normalizer ratio is exact, and the gauge reports nothing because there
-#' is nothing to audit: silence there is exactness, not blindness. The cost
-#' follows the same rule -- it is zero where the approximation is exact and
-#' grows with the size of the blocks the chain actually visits.
+#' The comparison is made only for an edge move whose ratio depends on two or
+#' more other variables. For other moves the approximation is exact. In a
+#' sparse graph few or no moves qualify, and the result can be empty.
 #'
-#' The audit is a sample. Each sweep references a capped number of edge moves,
-#' so on a dense large graph a few tens of moves stand in for tens of
-#' thousands of non-trivial ones (\code{n_ref} against \code{n_ent}, with the
-#' remainder counted in \code{n_capped}). That sample resolves coherent error
-#' -- error with a consistent sign across edges, which is what
-#' \code{harm_pred} projects onto the inclusion-probability scale and what
-#' shifts a recovered network. It does not resolve rare edge-specific
-#' failures: \code{flip_rate} is the flip rate among audited decisions, not a
-#' per-edge guarantee over all of them.
+#' Each sweep makes the comparison for a limited number of moves, so in a
+#' dense graph on many variables these are a small sample: \code{n_ref} of the
+#' \code{n_ent} that qualify, with the rest counted in \code{n_capped}. An
+#' error with the same sign for every edge shows up in such a sample. An error
+#' on a few specific edges may not.
 #'
-#' @param chains List of per-chain sampler outputs, each carrying a
-#'   \code{zratio$gauge} block (\code{flip_rate}, \code{noise_floor},
+#' \code{harm_pred} is \code{|mean(m_e s_e)| * A}. Here \code{s_e} is the error
+#' of the approximated log ratio in compared move \code{e}, and
+#' \code{m_e = p_e (1 - p_e)}, with \code{p_e} the posterior inclusion
+#' probability of that edge. \code{A = 1 / (1 - g)} is larger than 1 under a
+#' Beta-Bernoulli edge prior with parameters \code{a} and \code{b}, where a
+#' shift in the number of edges also shifts the inclusion probability that is
+#' learned from them. There \code{g = E m / (theta (1 - theta) (a + b + E))},
+#' with \code{E} the number of edges, \code{m} the mean of
+#' \code{p_e (1 - p_e)} over all edges, and \code{theta} the estimated
+#' inclusion probability. For a fixed inclusion probability \code{g = 0} and
+#' \code{A = 1}. When the errors per decision are not available,
+#' \code{|se_mean| * m * A} is used.
+#'
+#' @param chains List of per-chain sampler outputs, each with a
+#'   \code{zratio$gauge} element (\code{flip_rate}, \code{noise_floor},
 #'   \code{se_mean}, \code{se_sd}, \code{se_mcse}, \code{n_ent}, \code{n_ref},
 #'   \code{n_capped}).
-#' @param threshold Numeric flag threshold on \code{flip_rate} (default
+#' @param threshold Numeric. Flag threshold on \code{flip_rate} (default
 #'   \code{0.01}).
-#' @param verbose Logical: message flagged chains (default \code{TRUE}).
-#' @param harm_inputs Optional list enabling the \code{harm_pred} channel:
-#'   \code{pip} (a list with one numeric vector of posterior edge-inclusion
-#'   probabilities per chain, over the audited block, which is every edge on a
-#'   Gaussian graphical model and the continuous-continuous block on a mixed
-#'   model) and, for a Beta-Bernoulli edge prior, its shape
+#' @param verbose Logical. Print the flagged chains (default \code{TRUE}).
+#' @param harm_inputs Optional list needed to compute \code{harm_pred}:
+#'   \code{pip}, a list with one numeric vector per chain of the posterior
+#'   inclusion probabilities of the edges the approximation applies to (every
+#'   edge in a Gaussian graphical model, the edges between two continuous
+#'   variables in a mixed model), and, for a Beta-Bernoulli edge prior, its
 #'   parameters \code{a} and \code{b} (\code{NULL} for a fixed inclusion
-#'   probability). An optional \code{pool_pip}, of the same shape as
-#'   \code{pip}, gives the edges the shared inclusion parameter is drawn from
-#'   when that pool is wider than the audited block, as on a mixed fit; omit it
-#'   when the two coincide. When \code{NULL} (default) the \code{harm_pred}
-#'   columns are \code{NA} and only the \code{flip_rate} channel flags.
-#' @param harm_threshold Numeric flag threshold on \code{harm_pred}, in
-#'   inclusion-probability units (default \code{0.02}). The default sits above
-#'   the spread this projection shows across healthy reference fits and below
-#'   its value on a known-biased reference kernel, near the geometric midpoint
-#'   of the two, so a flag marks a projected distortion outside anything a
-#'   healthy fit produces.
+#'   probability). In a mixed model the inclusion probability is shared by
+#'   more edges than those; give the inclusion probabilities of all of them
+#'   as \code{pool_pip}, in the same form as \code{pip}. With \code{NULL}
+#'   (default) \code{harm_pred} is \code{NA} and only \code{flip_rate} flags.
+#' @param harm_threshold Numeric. Flag threshold on \code{harm_pred}, in units
+#'   of inclusion probability (default \code{0.02}). The default lies between
+#'   the values seen in fits known to be accurate and in a fit known to be
+#'   biased.
 #'
 #' @return An invisible named list:
 #'   \describe{
-#'     \item{\code{per_chain}}{Data frame, one row per chain: \code{flip_rate},
-#'       its \code{flag}, the signed mean and spread of the log-ratio error
-#'       (\code{se_mean}, \code{se_sd}), the reference-noise component
-#'       \code{se_mcse} and combined standard error \code{se_se} of
-#'       \code{se_mean}, the reference \code{noise_floor}, the pair counts
-#'       (\code{n_ent} non-trivial seen, \code{n_ref} referenced,
-#'       \code{n_capped} cap hits), the mediating-block sizes the audit
-#'       covered (\code{block_lo}, \code{block_hi}), and the harm channel
-#'       (\code{amplification},
-#'       \code{kappa} = the predicted mean-inclusion shift per nat of coherent
-#'       error, \code{harm_pred}, \code{harm_flag}).}
-#'     \item{\code{threshold}}{The flag tolerance on \code{flip_rate}.}
-#'     \item{\code{harm_threshold}}{The flag tolerance on \code{harm_pred}.}
-#'     \item{\code{flagged}}{Logical: any chain flagged on either channel.}
+#'     \item{\code{per_chain}}{Data frame with one row per chain:
+#'       \code{flip_rate} and its \code{flag}; the mean and standard deviation
+#'       of the error of the approximated log ratio (\code{se_mean},
+#'       \code{se_sd}); the Monte Carlo part \code{se_mcse} and the total
+#'       \code{se_se} of the standard error of \code{se_mean}; the Monte Carlo
+#'       error of \code{flip_rate} (\code{noise_floor}); the number of
+#'       moves that qualified (\code{n_ent}), were compared (\code{n_ref})
+#'       and were skipped (\code{n_capped}); the smallest and largest number
+#'       of other variables in a compared move (\code{block_lo},
+#'       \code{block_hi}); \code{amplification} (\code{A} above); \code{kappa}
+#'       (\code{m A}, the predicted shift per unit of error); \code{harm_pred}
+#'       and \code{harm_flag}.}
+#'     \item{\code{threshold}}{The flag threshold on \code{flip_rate}.}
+#'     \item{\code{harm_threshold}}{The flag threshold on \code{harm_pred}.}
+#'     \item{\code{flagged}}{Logical. \code{TRUE} when any chain is flagged on
+#'       either statistic.}
 #'   }
 #'
-#' @section When the additive correction collapses:
-#'   Below a \code{gamma_prior()} diagonal shape of 0.5 the per-edge correction
-#'   is the additive kernel rather than the fitted surface. That kernel sums
-#'   per-channel moment constants over the mediating block's node and edge
-#'   counts and passes the pair to a saddle map, which returns a ratio of 1 --
-#'   log-ratio exactly 0 -- whenever the first moment is not positive. On a
-#'   common-neighbour block the edge constant is a difference and is negative in
-#'   most cells, while the edge count grows as the square of the block size
-#'   against a linear node count, so the sum crosses zero at a size the cell and
-#'   the density fix. Past that size the ratio is \emph{discarded}, not
-#'   approximated: those edge decisions are made with no correction at all.
+#' @section Shapes below 0.5:
+#'   Below a \code{gamma_prior()} shape of 0.5 the fit uses a simpler
+#'   approximation. For an edge whose two variables have many neighbours in
+#'   common it can fail, and that edge decision is then made without the
+#'   ratio. The \code{zratio$counters} element of a chain's output records how
+#'   often this happened (\code{n_collapsed}) and the largest number of common
+#'   neighbours involved (\code{max_collapse_size}), and the fit prints a
+#'   note.
 #'
-#'   MEASURED over 4160 cells spanning both interaction slabs, both block
-#'   families, ten diagonal shapes, two standardized rates, thirteen block sizes
-#'   and four densities: the moment-sign condition accounts for the collapse in
-#'   every one of them, and a closed-form expression for the size at which it
-#'   fires matches an exact size-by-size scan in 40 of 40 cells. Bipartite
-#'   bridge blocks are unaffected, since only the positive bridge constant
-#'   contributes there.
-#'
-#'   That boundary is not a single number. It moves with the cell and with the
-#'   determinant-tilt exponent \code{delta}, and \code{bgm()} resolves
-#'   \code{delta} from the model dimension by default
-#'   (\eqn{0.5 \log p}), which is also what bounds the largest possible
-#'   mediating block at \eqn{p - 2}. Both therefore move together. MEASURED at
-#'   the default \code{delta} across \eqn{p} from 6 to 120: the boundary runs
-#'   from about 12 to 32 common-neighbour variables, and the collapse is
-#'   \emph{out of reach} at small \eqn{p} (the largest possible block is below
-#'   the boundary) and reachable from roughly 20 to 30 variables upward. A fit
-#'   below that is not exposed to this at all.
-#'
-#'   The per-chain \code{counters} vector records \code{n_collapsed} and
-#'   \code{max_collapse_size}, and a fit on which it happened says so in a
-#'   note. This is a documented limitation of the fallback kernel and not a
-#'   property of the surface, which serves every shape from 0.5 up.
-#'
-#' @section Fits that route around the correction entirely:
-#'   Above the Gamma diagonal shape range the correction is scored on, the
-#'   mediating correction is switched off and every edge is served the
-#'   isolated-edge normalizer ratio, which is exact for an edge with no
-#'   mediating structure. The per-chain \code{counters} vector records this as
-#'   \code{n_isolated}, and a fit that took the route says so in a note
-#'   reporting the measured bound on what it leaves out. The gauge still runs
-#'   there and still measures that residual directly, so a flag on such a fit is
-#'   as meaningful as on any other.
+#' @section Shapes above 10:
+#'   Above a \code{gamma_prior()} shape of 10 every edge gets the ratio of an
+#'   edge whose two variables have no other edges. \code{zratio$counters}
+#'   records this as \code{n_isolated}, and the fit prints a note. The extra
+#'   sweeps after sampling still run for such a fit.
 #'
 #' @examples
 #' \donttest{
@@ -172,9 +130,10 @@ summarize_zratio_gauge = function(chains, threshold = 0.01, verbose = TRUE,
   ))
   if(length(keep) == 0) {
     stop(
-      "No Z-ratio trust-gauge output found in the chain outputs. It is ",
-      "recorded only when the hierarchical prior specification is active and ",
-      "the gauge is enabled."
+      "The chain outputs hold no comparison of the approximation of the ",
+      "ratio of normalizing constants with a Monte Carlo estimate. That ",
+      "comparison is made only under the hierarchical prior specification ",
+      "and when options(bgms.zratio_gauge_sweeps) is above 0."
     )
   }
   rows = lapply(keep, function(c_idx) {
@@ -285,56 +244,55 @@ summarize_zratio_gauge = function(chains, threshold = 0.01, verbose = TRUE,
   per_chain = do.call(rbind, rows)
   flagged = any(per_chain$flag) || any(per_chain$harm_flag)
 
-  # Print flagged chains under a single header, matching the NUTS-issues block
-  # (cat/stdout, one bullet per chain), then one shared advice block. The
-  # vignette pointer is emitted once by the output builder as a shared footer,
-  # not here. The advice leads with the decision the flag actually poses --
-  # accept the approximation or refit under the joint specification -- and puts
-  # the larger audit after it, as the measurement that says whether the flag is
-  # noise. It never proposes an automatic switch: the joint specification is a
-  # different model, not a more accurate version of this one, and is labelled
-  # as such.
+  # Print the flagged chains under one header, as cat() output with one bullet
+  # per chain like the NUTS block, followed by one block of advice. The
+  # vignette pointer is printed once by the output builder.
   if(verbose && flagged && isTRUE(getOption("bgms.verbose", TRUE))) {
-    audit = function(pc) {
-      blocks = if(is.na(pc$block_lo)) {
-        ""
-      } else {
-        sprintf("; mediating blocks %d-%d variables", pc$block_lo, pc$block_hi)
-      }
-      sprintf(
-        "audited %d of %d non-trivial edge moves%s",
-        pc$n_ref, pc$n_ent, blocks
-      )
-    }
-    cat("Graph-prior approximation issues:\n")
+    count = function(x) format(x, big.mark = ",", scientific = FALSE)
+    cat(
+      "Hierarchical prior specification, accuracy of the approximation of the\n",
+      "ratio of normalizing constants:\n",
+      sep = ""
+    )
     for(i in seq_len(nrow(per_chain))) {
       pc = per_chain[i, ]
+      compared = sprintf(
+        "%s of %s moves compared", count(pc$n_ref), count(pc$n_ent)
+      )
       if(pc$flag) {
         cat(sprintf(
           paste0(
-            "  - Chain %d: %.1f%% of edge-toggle decisions in the ",
-            "approximate chain differ from the exact reference (%s).\n"
+            "  - Chain %d: an estimated %.1f%% of edge decisions would come ",
+            "out differently with a Monte Carlo estimate of the ratio (%s%s).\n"
           ),
-          pc$chain, 100 * pc$flip_rate, audit(pc)
+          pc$chain, 100 * pc$flip_rate, compared,
+          if(is.na(pc$block_lo)) {
+            ""
+          } else {
+            sprintf(
+              ", with %d to %d other variables involved",
+              pc$block_lo, pc$block_hi
+            )
+          }
         ))
       }
       if(pc$harm_flag) {
         cat(sprintf(
           paste0(
-            "  - Chain %d: the approximation shifts the inclusion ",
-            "probabilities by an estimated %.2f (%s).\n"
+            "  - Chain %d: the approximation shifts the mean inclusion ",
+            "probability by an estimated %.2f (%s).\n"
           ),
-          pc$chain, pc$harm_pred, audit(pc)
+          pc$chain, pc$harm_pred, compared
         ))
       }
     }
     cat(
-      "  The decision is whether to accept the approximation or to refit with\n",
-      "  precision_graph_prior = \"joint\". That avoids the approximation but\n",
-      "  targets a different model: its graph marginal is the edge prior\n",
-      "  reweighted by the per-graph normalizer, not the edge prior itself.\n",
-      "  Raising options(bgms.zratio_gauge_sweeps) and refitting audits more\n",
-      "  edge moves, which tells you first whether the flag is noise.\n",
+      "  The choice is to accept the approximation or to refit with\n",
+      "  precision_graph_prior = \"joint\". The joint setting uses no\n",
+      "  approximation, but it is a different model, in which the prior on\n",
+      "  graphs is not the edge prior. To see first whether the flag is Monte\n",
+      "  Carlo error, raise options(bgms.zratio_gauge_sweeps) and refit, so\n",
+      "  that more moves are compared.\n",
       sep = ""
     )
   }
@@ -386,12 +344,8 @@ zratio_counter_blocks = function(chains) {
 # intended -- the spec-build message states the policy before the chains launch,
 # and this states the outcome after they finish.
 #
-# It carries the bound, because the bound is the whole reason the route is
-# acceptable: the value served is exact for an edge with no mediating structure,
-# so the entire error is the mediation dropped, measured at no more than
-# 2.8e-04 nats at diagonal rates up to .zratio_mediation_off_eta_hi. Past that
-# rate the same route deploys and the notice says plainly that the measurement
-# does not cover the cell, which is the only honest thing to say about it.
+# When eta is above .zratio_mediation_off_eta_hi, the notice adds that the fit
+# is above the largest eta for which the effect of the other edges was computed.
 #
 # @param chains  Raw per-chain sampler output.
 # @param eta     The fit's standardized diagonal rate.
@@ -410,28 +364,24 @@ zratio_isolated_route_notice = function(chains, eta) {
   covered = is.finite(eta) && eta <= .zratio_mediation_off_eta_hi
   message(sprintf(
     paste0(
-      "Note: the precision diagonal's Gamma shape is past the range the ",
-      "hierarchical prior's edge correction is scored on, so all %s edge ",
-      "evaluations in this fit used the isolated-edge normalizer ratio with ",
-      "the mediating correction switched off. That value is exact for an edge ",
-      "with no mediating structure, so the whole error is the mediating ",
-      "correction it leaves out. %s"
+      "Note: under the hierarchical prior specification, the shape of the ",
+      "Gamma prior on the precision diagonal is above %s, the largest shape ",
+      "at which the approximation of the ratio of normalizing constants was ",
+      "compared with an MCMC reference. All %s edge decisions in this fit ",
+      "used the ratio of an edge whose two variables have no other edges, so ",
+      "the effect of the other edges on the ratio is left out.%s"
     ),
+    format(.zratio_surface_shape_hi),
     format(n_iso, big.mark = ",", scientific = FALSE),
     if(covered) {
-      paste0(
-        "At this diagonal rate that correction was measured against a ",
-        "block-Gibbs reference at no more than 0.00028 nats, roughly a tenth ",
-        "of the 0.003 nats the correction is held to inside its range."
-      )
+      ""
     } else {
       sprintf(
         paste0(
-          "That correction grows with the diagonal rate and was measured only ",
-          "at rates up to %s; this fit runs at %s, so the measured bound does ",
-          "not cover it."
+          " That effect grows with eta, and this fit has eta = %s, above the ",
+          "largest eta (%s) for which it was computed."
         ),
-        format(.zratio_mediation_off_eta_hi), format(eta)
+        format(eta), format(.zratio_mediation_off_eta_hi)
       )
     }
   ))
@@ -447,9 +397,6 @@ zratio_isolated_route_notice = function(chains, eta) {
 # accumulated first moment is not positive, which happens on a common-neighbour
 # mediating block once the (negative) edge constant outruns the node constant.
 # The engine tallies each occurrence, so this reports what the chains did.
-#
-# The wording says "discarded", not "approximated", because that is what
-# happened: the correction contributed nothing to those edge decisions.
 #
 # No share of evaluations is quoted. The obvious denominator, `n_add`, counts
 # gauge-sweep evaluations while `n_collapsed` deliberately does not, so a ratio
@@ -469,49 +416,40 @@ zratio_collapse_notice = function(chains) {
   if(n_collapsed <= 0) {
     return(invisible(FALSE))
   }
-  max_size = max(vapply(counters, zratio_counter, numeric(1), "max_collapse_size"))
   n_ret = sum(vapply(counters, zratio_counter, numeric(1), "n_collapsed_retained"))
   max_ret = max(vapply(
     counters, zratio_counter, numeric(1),
     "max_collapse_size_retained"
   ))
-  limitation = paste0(
-    "This is a known limitation of the additive kernel, which serves a Gamma ",
-    "diagonal shape below 0.5. The block size at which it discards the ratio ",
-    "depends on the cell and on the determinant-tilt exponent `delta`, and was ",
-    "measured between about 12 and 32 common-neighbour variables; at the ",
-    "default delta it is out of reach on small models and reachable from a few ",
-    "tens of variables upward. See ?summarize_zratio_gauge, section 'When the ",
-    "additive correction collapses'."
-  )
   if(n_ret <= 0) {
-    # Complete-graph initialization guarantees oversized blocks early on, so a
-    # warmup-only collapse says nothing about the posterior. Saying so is the
-    # difference between a notice and a false alarm.
+    # The sampler starts from the complete graph, so a failure during warmup
+    # only says nothing about the stored draws.
     message(sprintf(
       paste0(
-        "Note: the hierarchical prior's additive correction collapsed on %s ",
-        "edge evaluations during warmup only, and the normalizer ratio was ",
-        "discarded rather than approximated there (largest common-neighbour ",
-        "block involved: %d variables); no retained sweep collapsed. The ",
-        "sampler starts from a complete graph, so this is the initial ",
-        "transient and the stored draws are unaffected. %s"
+        "Note: under the hierarchical prior specification with a Gamma shape ",
+        "below %s, the simpler approximation of the ratio of normalizing ",
+        "constants failed in %s edge decisions, all during warmup. The ",
+        "sampler starts from the complete graph, so this can happen early in ",
+        "warmup. No decision after warmup was affected."
       ),
-      format(n_collapsed, big.mark = ",", scientific = FALSE),
-      as.integer(max_size), limitation
+      format(.zratio_surface_shape_lo),
+      format(n_collapsed, big.mark = ",", scientific = FALSE)
     ))
     return(invisible(TRUE))
   }
   message(sprintf(
     paste0(
-      "Note: on %s edge evaluations in the retained sweeps the hierarchical ",
-      "prior's additive correction collapsed, and the normalizer ratio was ",
-      "discarded rather than approximated (largest common-neighbour block ",
-      "involved: %d variables; %s such evaluations over the whole run). Edge ",
-      "decisions on those blocks were made with no correction at all. %s"
+      "Note: under the hierarchical prior specification with a Gamma shape ",
+      "below %s, the simpler approximation of the ratio of normalizing ",
+      "constants failed in %s edge decisions after warmup (%s in the whole ",
+      "run), and those decisions were made without the ratio. The largest ",
+      "number of common neighbours involved was %d. See ",
+      "?summarize_zratio_gauge, section 'Shapes below 0.5'."
     ),
-    format(n_ret, big.mark = ",", scientific = FALSE), as.integer(max_ret),
-    format(n_collapsed, big.mark = ",", scientific = FALSE), limitation
+    format(.zratio_surface_shape_lo),
+    format(n_ret, big.mark = ",", scientific = FALSE),
+    format(n_collapsed, big.mark = ",", scientific = FALSE),
+    as.integer(max_ret)
   ))
   invisible(TRUE)
 }
@@ -554,14 +492,20 @@ zratio_extrapolation_notice = function(chains) {
     function(ct) all(c("n_pred_retained", "n_extrap_retained") %in% names(ct)),
     logical(1)
   ))
+  built_for = paste0(
+    "involved more variables than the approximation of the ratio of ",
+    "normalizing constants was built for (the largest involved %d)."
+  )
+  compares = paste0(
+    "fit$zratio_diag reports how the approximation compares with a Monte ",
+    "Carlo estimate of the ratio in this fit."
+  )
   if(!has_split) {
     message(sprintf(
       paste0(
-        "Note: %.1f%% of the hierarchical prior's edge-correction evaluations ",
-        "used a mediating block beyond its anchored size range (largest %d ",
-        "variables). The correction is extended along the surface's own ",
-        "boundary slope there. The trust gauge reports the measured ",
-        "sensitivity per chain in fit$zratio_diag."
+        "Note: under the hierarchical prior specification, %.1f%% of the edge ",
+        "decisions ", built_for, " The approximation is extended to those ",
+        "sizes. ", compares
       ),
       if(n_pred > 0) 100 * n_extrap / n_pred else NA_real_, as.integer(max_all)
     ))
@@ -570,11 +514,10 @@ zratio_extrapolation_notice = function(chains) {
   if(n_extrap_ret <= 0) {
     message(sprintf(
       paste0(
-        "Note: the hierarchical prior's edge correction was extended beyond ",
-        "its anchored size range during warmup only (%.1f%% of warmup ",
-        "evaluations, largest block %d variables); no retained sweep did. The ",
-        "sampler starts from a complete graph, so this is the initial ",
-        "transient and the stored draws are unaffected."
+        "Note: under the hierarchical prior specification, %.1f%% of the edge ",
+        "decisions during warmup ", built_for, " No decision after warmup ",
+        "did. The sampler starts from the complete graph, so this can happen ",
+        "early in warmup."
       ),
       pct_warm, as.integer(max_all)
     ))
@@ -582,18 +525,11 @@ zratio_extrapolation_notice = function(chains) {
   }
   message(sprintf(
     paste0(
-      "Note: %.1f%% of the hierarchical prior's edge-correction evaluations in ",
-      "the retained sweeps used a mediating block beyond its anchored size ",
-      "range (largest %d variables; warmup %.1f%%). The correction is extended ",
-      "along the surface's own boundary slope there, which was measured against ",
-      "a block-Gibbs reference at blocks of 90 to 150 variables at a median of ",
-      "0.0006 nats and at most 0.0011 for common-neighbour blocks, and a median ",
-      "of 0.0043 and at most 0.0060 for bipartite ones, against about 0.003 ",
-      "inside the anchored range. Sparse graphs never ",
-      "reach this. The trust gauge reports the measured sensitivity per chain ",
-      "in fit$zratio_diag."
+      "Note: under the hierarchical prior specification, %.1f%% of the edge ",
+      "decisions after warmup (%.1f%% during warmup) ", built_for,
+      " The approximation is extended to those sizes. ", compares
     ),
-    pct_ret, as.integer(max_ret), pct_warm
+    pct_ret, pct_warm, as.integer(max_ret)
   ))
   invisible(TRUE)
 }

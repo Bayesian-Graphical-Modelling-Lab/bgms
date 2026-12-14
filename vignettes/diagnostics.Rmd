@@ -51,7 +51,7 @@ The quality of the Markov chain can be assessed with common MCMC diagnostics:
 summary(fit)$pairwise
 ```
 
-- R-hat is the classic split-R-hat of @VehtariEtAl_2021: each chain is split in half and the between-half and within-half variances are compared, so within-chain drift is detected as well as between-chain disagreement. For **continuous parameters** (category thresholds, continuous means, precision-diagonal entries, and pairwise weights) values close to 1 — typically below 1.01 — suggest convergence.
+- R-hat is the classic split-R-hat of @VehtariEtAl_2021: each chain is split in half and the between-half and within-half variances are compared, so within-chain drift is detected as well as between-chain disagreement. For **continuous parameters** (category thresholds, continuous means, precision-diagonal entries, and pairwise weights) values close to 1 (typically below 1.01) suggest convergence.
 - The effective sample size (ESS) reflects the number of independent samples that would provide equivalent precision. Larger ESS values indicate more reliable estimates.
 - The Monte Carlo standard error (MCSE) measures the additional variability introduced by using a finite number of MCMC draws. A small MCSE relative to the posterior standard deviation indicates stable estimates, whereas a large MCSE suggests that more samples are needed.
 
@@ -67,12 +67,11 @@ With edge or difference selection active, the effect parameters are governed by
 spike-and-slab priors. The corresponding parameter is set to exactly zero when
 the effect is excluded, rather than being removed from the model. Because the
 parameter has a well-defined value at every iteration, `mean`, `sd` and `Rhat`
-are computed from the full chain, zeros included. The reported `n_eff` is
-deliberately *not* a full-chain ESS: run through the standard autocorrelation
-machinery, the spike-and-slab chain inflates the ESS in cells where the
-inclusion indicator, rather than the weight itself, drives the variability. The
-package therefore reports a composite estimator built from the two Monte Carlo
-errors that actually limit the model-averaged weight.
+are computed from the full chain, zeros included. The reported `n_eff` is not
+the ESS of the full chain. The usual autocorrelation estimate of the ESS is too
+large for a parameter whose variability comes mainly from the inclusion
+indicator and not from the weight. The package therefore reports a composite
+estimator, built from the two Monte Carlo errors described below.
 
 - **n_eff** in the pairwise table is the composite ESS of the model-averaged
   weight: it combines the Monte Carlo error of the conditional (included-only)
@@ -152,7 +151,7 @@ data are about `r round(BF_10)` times more likely under a model that includes
 the `intrusion`-`physior` edge than under one that excludes it, which is
 substantial evidence *for* inclusion. On the natural log scale that the package
 uses elsewhere this is a log Bayes factor of `r round(log(BF_10), 2)`, and
-`verdicts()` — see the model-checking vignette — labels this edge a
+`verdicts()` (see the model-checking vignette) labels this edge a
 `presence`.
 
 Since the Bayes factor is transitive, the same number expressed the other way
@@ -162,9 +161,8 @@ around gives the evidence in favor of exclusion (H0):
 1 / BF_10
 ```
 
-This is the Bayes factor for absence, `BF_01`, and at `r signif(1 / BF_10, 2)`
-it sits well below 1: it is evidence *against* absence rather than for it — the
-mirror image of the reading above.
+This is the Bayes factor for absence, `BF_01`. At `r signif(1 / BF_10, 2)` it
+is well below 1, so it is evidence against absence.
 Absence is what a **large** `BF_01` would show: a value of, say, 10 or more,
 which is the same as a `BF_10` of 0.1 or less, would be strong evidence that
 there is no edge between two variables.
@@ -181,7 +179,7 @@ fit$nuts_diag$summary
 
 ## E-BFMI
 
-E-BFMI (Energy Bayesian Fraction of Missing Information) measures how  efficiently the sampler explores the posterior. It compares the typical size of energy changes between successive samples to the overall spread of energies. Values close to 1 indicate that the sampler moves freely across the energy landscape; values below 0.3 suggest the sampler may be getting stuck or that the chain has not yet settled into its stationary distribution.
+E-BFMI (Energy Bayesian Fraction of Missing Information) measures how  efficiently the sampler explores the posterior. It compares the typical size of energy changes between successive samples to the overall spread of energies. Values close to 1 indicate that the two are of similar size; values below 0.3 suggest the sampler may be getting stuck or that the chain has not yet settled into its stationary distribution.
 
 A low E-BFMI does not necessarily mean your results are wrong, but it does warrant further investigation. In models with edge selection, the most common cause is that the warmup period was too short for the discrete graph structure to equilibrate. Increasing `warmup` often resolves this.
 
@@ -216,7 +214,7 @@ The returned list contains the following fields (one value per chain):
 - **warmup_incomplete**: A logical flag that is `TRUE` when any of the indicators below suggest the chain may not have reached stationarity.
 - **energy_slope**: The slope of a linear regression of energy against iteration number. A slope near zero indicates stable energy; a significant negative slope suggests the chain is still drifting toward higher-probability regions.
 - **slope_significant**: `TRUE` when the slope's t-statistic exceeds 2.58 in absolute value with the ordinary least-squares standard error, which assumes independent draws. Reported for comparison and used by the advisory only if the corrected statistic is unavailable.
-- **ebfmi_first_half** and **ebfmi_second_half**: E-BFMI computed separately for the first and second halves of the post-warmup samples. If the first-half value is much lower (for example, below 0.3) while the second-half value is healthy, the early samples were likely still settling.
+- **ebfmi_first_half** and **ebfmi_second_half**: E-BFMI computed separately for the first and second halves of the post-warmup samples. If the first-half value is much lower (for example, below 0.3) while the second-half value is not, the early samples were likely still settling.
 - **var_ratio**: The ratio of energy variance in the first half to that in the second half. A ratio much greater than 1 (for example, above 2) indicates higher variability early on, consistent with transient behavior.
 - **energy_tau**: The integrated autocorrelation time of the trend residuals, estimated on the second half of the run. A large value indicates strong autocorrelation; it does not by itself show that warmup was incomplete.
 - **slope_t_corrected**: The energy trend t-statistic with a standard error adjusted for autocorrelation.
@@ -234,61 +232,61 @@ Check R-hat and ESS alongside the other sampling diagnostics.
 ## What to do about it
 
 If these diagnostics suggest the chain was still settling, increase `warmup` and
-re-run the model. Note that the energy trace is recorded only after warmup ends,
-so these statistics describe the sampling phase: they detect transient that
-*survived* warmup, which is why a longer warmup changes the fit rather than the
-measurement. If diagnostics remain problematic after a substantial increase (for
+re-run the model. The energy trace is recorded only after warmup ends, so these
+statistics describe the sampling phase. They detect a transient that was still
+present after warmup, and a longer warmup can remove it. If diagnostics remain
+problematic after a substantial increase (for
 example, doubling or tripling `warmup`), consider re-fitting with
 `update_method = "adaptive-metropolis"` and comparing the posterior summaries. If
 the two samplers produce similar results, the estimates are likely trustworthy
 despite the warnings; if they differ substantially, that warrants further
 investigation of the model or data.
 
-# Hierarchical prior trust gauge
+# Accuracy of the hierarchical prior approximation
 
-When you use the hierarchical graph prior (`precision_graph_prior = "hierarchical"`), the sampler must weigh, for every candidate edge, how the model's normalizing constant changes when that edge is added or removed. Computing this exactly at every step would be prohibitively slow, so the sampler uses a fast approximation in its place. The approximation is accurate across the prior scales and model sizes it was calibrated on, but it can drift outside that range, most often when there are many variables or a very wide prior scale. When it drifts far enough, it starts to influence which edges the sampler includes, so the recovered graph reflects the shortcut rather than the data and prior alone. The trust gauge exists to tell you whether that is happening in your fit.
+With the hierarchical graph prior (`precision_graph_prior = "hierarchical"`, the default for continuous and mixed data), every move that adds or removes an edge needs the ratio of the normalizing constants of the two graphs. Computing that ratio at every move is too slow, so the sampler uses an approximation. The approximation was compared with an MCMC reference for a range of priors and model sizes. Outside that range it can be less accurate, most often with many variables or a very wide prior scale. An error that is large enough changes which edges the sampler includes, so **bgms** measures the accuracy of the approximation in each fit.
 
-## The two alarms
+## What is measured
 
-The gauge runs by default. It audits the chain's decisions in a short set of assessment sweeps after sampling: on a subset of the edge moves the chain actually made, it redoes the add/remove decision the exact (slow) way and checks whether the outcome would have been different. Auditing the chain's own moves is deliberate: it measures the approximation where the sampler is actually spending its time, rather than at arbitrary test configurations. The audit is produced under the hierarchical prior, and its summary is stored in `fit$zratio_diag`, with one row per chain. Turn it off with `options(bgms.zratio_gauge_sweeps = 0L)` before fitting, which leaves `fit$zratio_diag` as `NULL`.
+After sampling, each chain runs a few extra sweeps of edge moves, two by default. For moves in these sweeps, the acceptance probability computed with the approximation is compared with the one computed with a Monte Carlo estimate of the ratio. The moves are those of the chain itself, so the comparison is made for the graphs the sampler visits. The stored draws are not changed. The result is stored in `fit$zratio_diag`, with one row per chain. Setting `options(bgms.zratio_gauge_sweeps = 0L)` before fitting turns the extra sweeps off, and `fit$zratio_diag` is then `NULL`.
 
-Only edge moves whose mediating block holds two or more variables are audited. On a sparse posterior no block is that large, the normalizer ratio is exact, and the gauge reports nothing because there is nothing to audit: silence there means the approximation was never exercised, not that it went unchecked. Its cost follows the same rule. Two sweeps audit a capped number of moves regardless of how long the chain ran, so the gauge adds nothing to a sparse fit and about 5 to 10 seconds per chain to a dense fit at 100 to 200 variables — negligible against a production-length run, and worth switching off for short exploratory ones.
+The comparison is made only for a move whose ratio depends on two or more other variables. For other moves the approximation is exact. In a sparse graph few or no moves qualify, and an empty result then means that there was nothing to compare. Each sweep compares a limited number of moves, however long the chain ran. The extra sweeps therefore add nothing for a sparse graph, and they take longer for a dense graph on a hundred or more variables. For a short exploratory fit of that kind it can be worth turning them off.
 
-The gauge reports two complementary alarms. The first is `flip_rate`, the fraction of audited decisions that would have come out differently under the exact calculation. A chain is flagged on this channel above a 1% tolerance, after allowing for the small amount of Monte Carlo noise in the exact reference itself. Because the flip rate counts decisions rather than measuring a distance in abstract units, the 1% tolerance means the same thing regardless of the number of variables or the choice of prior.
+Two statistics are reported. The first is `flip_rate`, the estimated fraction of edge decisions that would come out differently with the Monte Carlo estimate. A chain is flagged when `flip_rate` exceeds 1% by more than the Monte Carlo error of that estimate. Because it counts decisions, 1% means the same for any number of variables and any prior.
 
-The flip rate only registers error that lands near an accept/reject boundary, so a small but consistent error can pass it silently while still shifting the recovered inclusion probabilities: applied to every move a chain makes, a consistent lean relocates where the chain settles even when no single decision visibly changes. The second channel, `harm_pred`, projects the measured error onto that scale directly: it averages each audited edge's signed error weighted by that edge's own inclusion sensitivity (an error on an edge the data have pinned near 0 or 1 cannot move the result and does not count), then multiplies by the feedback amplification of the edge prior (learned inclusion probabilities amplify a consistent lean; a fixed inclusion probability does not). The result is the first-order predicted distortion of the mean posterior inclusion probability, flagged when it exceeds 0.01 and the weighted error is resolved above its own Monte Carlo uncertainty. It is a targeted alarm for a coherent lean, not a bound on all approximation error: edge-specific distortions that cancel in the mean are outside its scope. This channel is computed for the Bernoulli and Beta-Bernoulli edge priors; under other priors it is reported as `NA`.
+An error with the same sign for every edge can change few single decisions and still shift the inclusion probabilities, because it acts on every move the chain makes. The second statistic, `harm_pred`, is the predicted shift of the mean posterior inclusion probability caused by the measured error. It averages the error of each compared move, weighted by `p (1 - p)` for the posterior inclusion probability `p` of that edge, so an error on an edge with `p` near 0 or 1 counts little. Under a Beta-Bernoulli edge prior the average is multiplied by a factor larger than 1, because a shift in the number of edges also shifts the inclusion probability that is learned from them. A chain is flagged when `harm_pred` exceeds 0.02 and the measured error is more than twice its standard error. `harm_pred` concerns the mean over edges, and errors on single edges that cancel in the mean do not show in it. It is computed for the Bernoulli and Beta-Bernoulli edge priors and is `NA` otherwise.
 
-The `per_chain` data frame in `fit$zratio_diag` records the following fields (one row per chain):
+The `per_chain` data frame in `fit$zratio_diag` has the following fields (one row per chain):
 
-- **flip_rate**: The fraction of audited decisions that would have come out differently under the exact calculation. Together with `harm_pred`, one of the two fields to watch.
-- **flag**: `TRUE` when the chain's flip rate exceeds the 1% tolerance after allowing for reference noise.
-- **noise_floor**: How much of the flip rate could be explained by Monte Carlo noise in the exact reference alone. The flag compares `flip_rate` against the tolerance plus this floor, so a chain is only flagged when the effect is larger than the reference's own uncertainty.
-- **se_mean**: The average difference between the approximate and exact edge calculations, measured on the log scale the sampler works on. A value near zero means the approximation is unbiased on this chain's moves; a value consistently away from zero means it leans in one direction. An approximation can lean this way without changing any decisions when the data strongly favor one outcome; the harm channel exists to translate exactly that situation into consequences for the recovered graph.
-- **se_sd**: The spread of that difference across the audited moves.
-- **se_mcse**, **se_se**: The Monte Carlo uncertainty of `se_mean`: `se_mcse` is the contribution of the exact reference's own noise, and `se_se` combines it with the spread across audited moves. The harm channel only flags a lean that is resolved above twice its own uncertainty (accounting for repeated audits of the same edge and for the reference noise), so a flag reflects a measured effect rather than noise.
-- **amplification**, **kappa**, **harm_pred**, **harm_flag**: The harm channel. `amplification` is the feedback factor estimated from the chain's own inclusion probabilities and the edge prior; `kappa` is the predicted shift of the mean inclusion probability per nat of coherent error (a regime summary: how exposed this fit is to approximation error, independent of how large the error turned out to be); `harm_pred` is the projected distortion itself; `harm_flag` is `TRUE` when that projection exceeds 0.01 and is resolved. A fit can be flagged here with a quiet flip rate: that combination means the error is not changing individual decisions but is consistently leaning the recovered graph in one direction.
-- **n_ent**, **n_ref**, **n_capped**: How much the audit rests on. `n_ent` is the number of non-trivial edge moves the gauge saw, `n_ref` the number it actually checked against the exact calculation, and `n_capped` the number left unchecked because a per-sweep budget was reached. A small `n_ref` means both channels are based on few comparisons and should be read as a rough indication. On a dense large model the gap is wide by design — a few tens of checked moves against tens of thousands of non-trivial ones — so read the audit as a sample. A sample of that size resolves coherent error, error that leans the same way across edges, which is what `harm_pred` targets and what moves a recovered graph. It does not resolve rare edge-specific failures, and `flip_rate` is the flip rate among the audited decisions rather than a guarantee about every edge.
-- **block_lo**, **block_hi**: The smallest and largest mediating block the audit covered, in variables. Read a flag against these: blocks beyond the approximation's trained size range are where it is expected to drift.
+- **flip_rate**: The estimated fraction of edge decisions that would come out differently with the Monte Carlo estimate.
+- **flag**: `TRUE` when `flip_rate` exceeds 1% plus `noise_floor`.
+- **noise_floor**: The Monte Carlo error of `flip_rate`.
+- **se_mean**: The mean difference between the approximated log ratio and its Monte Carlo estimate over the compared moves. A value near zero means that the approximation has no systematic error on this chain's moves.
+- **se_sd**: The standard deviation of that difference.
+- **se_mcse**, **se_se**: The standard error of `se_mean`. `se_mcse` is the part that comes from the Monte Carlo estimate, and `se_se` adds the spread over the compared moves.
+- **amplification**, **kappa**, **harm_pred**, **harm_flag**: `amplification` is the factor for the Beta-Bernoulli edge prior described above. `kappa` is the predicted shift of the mean inclusion probability per unit of error. `harm_pred` is the predicted shift, and `harm_flag` is `TRUE` when it exceeds 0.02 and the error is more than twice its standard error. A chain can have `harm_flag` without `flag`. The error then changes few single decisions but has the same sign for many edges.
+- **n_ent**, **n_ref**, **n_capped**: The number of moves that qualified, that were compared, and that were skipped because the limit per sweep was reached. With a small `n_ref` both statistics rest on few comparisons. For a dense graph on many variables a few tens of moves are compared out of tens of thousands that qualify, so the result is a sample. An error with the same sign for every edge shows up in such a sample. An error on a few specific edges may not.
+- **block_lo**, **block_hi**: The smallest and largest number of other variables in a compared move.
 
-## Fits that skip the approximation instead
+## Shapes above 10
 
-The approximation described above corrects each edge weight for the *mediating* structure around that edge: the other variables that connect its two endpoints. How much that correction matters depends on the precision diagonal's prior. A `gamma_prior()` shape above 10 concentrates the diagonal enough that the precision matrix becomes diagonally dominant and the mediating correction all but disappears, and past that shape the approximation has not been scored.
+The approximation accounts for the other variables that connect the two variables of an edge. How much they matter depends on the prior on the precision diagonal. With a `gamma_prior()` shape above 10 they matter little, and the approximation was not compared with a reference there.
 
-`bgms` handles that case by not approximating. Above shape 10 it drops the mediating correction and uses the isolated-edge value, which is exact for an edge with no mediating structure at all, so the entire error is the mediation left out. Measured against the slow exact calculation at shapes 12, 15 and 20, that is at most 0.00028 nats — roughly a tenth of the 0.003 nats the approximation is held to inside its scored range. A fit that takes this route says so in a note and records the count as `n_isolated` in its per-chain counters.
+Above shape 10 **bgms** uses for every edge the ratio of an edge whose two variables have no other edges, so the effect of the other edges on the ratio is left out. A fit that does this prints a note and records the number of such decisions as `n_isolated` in its per-chain counters.
 
-The note carries one caveat worth reading. The mediating correction grows with the standardized diagonal rate (`eta`), and the bound above was measured only at rates up to 2. Above that rate the same route is used, and the note says plainly that the measured bound does not cover your fit. The trust gauge still runs, and on such a fit it measures that residual directly rather than relying on the bound, so it remains the thing to read.
+The effect of the other edges was computed by MCMC for a standardized rate `eta` of up to 2, and it grows with `eta`. For a larger `eta` the note says that the fit is outside that range. The extra sweeps after sampling still run and measure the error in the fit itself.
 
 ## What to do when a chain is flagged
 
-A flagged chain tells you the approximation is affecting that chain's recovered structure — a `flag` on the flip channel means individual edge decisions are changing; a `harm_flag` means a consistent lean is shifting the inclusion probabilities — so the structure should be treated with caution. The approximation is a smooth surface fitted once per analysis over a range of component sizes and densities; it drifts when a fit visits graphs outside that trained range, most often in large or unusually dense models. The flag poses one decision — accept the approximation, or refit under the joint specification — and two readings come before it.
+A `flag` means that single edge decisions would change, and a `harm_flag` means that the inclusion probabilities are shifted in one direction. In both cases the graph of that chain should be read with caution. The choice is to accept the approximation or to refit with `precision_graph_prior = "joint"`, and two steps come before it.
 
-First, read what was measured. The flagged bullet reports the error share and the mediating-block sizes the audit covered (`block_lo` and `block_hi` in `per_chain`), and `n_ref` against `n_ent` says how much of the chain the audit saw. A flag driven by blocks well beyond the anchored range is a different situation from one driven by ordinary-sized blocks. The surface is anchored to components of up to 80 variables, and beyond that it is continued along its own boundary slope; a fit that relies on the continuation says so in a separate note, with the retained share and the largest block involved.
+First, read what was compared. The printed line gives the statistic, how many of the qualifying moves were compared (`n_ref` of `n_ent`), and the number of other variables involved (`block_lo` to `block_hi`). The approximation is built for components of up to 80 variables and is extended beyond that. A fit that uses the extension prints a separate note with the share of decisions after warmup and the largest size involved. A flag that comes with sizes far beyond 80 is a different case from a flag at ordinary sizes.
 
-Second, resolve whether the signal is real. Raise `options(bgms.zratio_gauge_sweeps)` above its default of 2 and re-fit. More sweeps audit more moves, which narrows the Monte Carlo uncertainty on both channels; a flag that survives a larger audit is a measured effect, and one that disappears was noise. Narrowing the prior scale toward its trained range is worth trying at this point too, since a very wide scale is the other common cause of drift.
+Second, see whether the flag is Monte Carlo error. Raise `options(bgms.zratio_gauge_sweeps)` above its default of 2 and refit. More sweeps compare more moves, which reduces the Monte Carlo error of both statistics. A flag that remains is a measured effect. A narrower prior scale is also worth trying, because a very wide scale is the other common cause.
 
-Then decide, and note that a surviving flag does not decide for you. You can accept the approximation, keeping the recovered structure and treating the flagged edges as provisional, confirming them another way, for example by re-fitting the neighborhood of those edges with a narrower prior and checking that they survive. Or you can refit under the joint prior specification, `precision_graph_prior = "joint"`, which evaluates the edge weights without this approximation. Note what that second choice does: the joint specification is a different model, not a more accurate version of this one. Its graph marginal is the edge prior reweighted by the per-graph normalizer rather than the edge prior itself, so the inferential target moves. `bgms` will never make that switch for you.
+Then choose. You can accept the approximation, keep the graph, and treat the flagged result as provisional, for example by refitting with a narrower prior and checking that the edges remain. Or you can refit with `precision_graph_prior = "joint"`, which uses no approximation. The joint specification is a different model, in which the prior on graphs is not the edge prior. **bgms** does not make that switch for you.
 
-For evidence-free fits (prior-only sampling, or data too weak to pin the edges) under a Beta-Bernoulli edge prior, a `harm_pred` flag deserves extra weight: the learned inclusion probability amplifies a small per-edge lean, and a narrower scale may not remove the residual. A direct check is available: under either specification the average posterior inclusion probability of a prior-only fit must equal the edge prior's mean, which for `beta_bernoulli_prior(a, b)` is `a / (a + b)`.
+When the data carry little or no information (sampling from the prior, or weak data) and the edge prior is Beta-Bernoulli, a `harm_flag` deserves more weight. The learned inclusion probability then increases the effect of a small error with the same sign for every edge, and a narrower scale may not remove it. There is a direct check. Under the hierarchical specification the mean inclusion probability of a fit without data must equal the mean of the edge prior, which for `beta_bernoulli_prior(a, b)` is `a / (a + b)`.
 
 # Next steps
 

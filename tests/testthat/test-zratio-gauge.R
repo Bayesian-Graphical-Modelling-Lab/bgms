@@ -162,7 +162,7 @@ test_that("the harm channel computes the documented statistics", {
   expect_null(zratio_harm_inputs(list(pip), "Stochastic-Block", a = 1, b = 1))
 })
 
-test_that("a flagged chain prints the decision before the larger audit", {
+test_that("a flagged chain prints the choice before the advice to compare more moves", {
   withr::local_options(bgms.verbose = TRUE)
   gauge = list(
     flip_rate = 0.05, noise_floor = 1e-4, se_mean = 0.05, se_sd = 0.02,
@@ -174,25 +174,24 @@ test_that("a flagged chain prints the decision before the larger audit", {
   )
   txt = paste(out, collapse = " ")
 
-  # First, what was measured, on which blocks, out of how many moves.
-  expect_match(txt, "5.0% of edge-toggle decisions")
-  expect_match(txt, "audited 50 of 9900 non-trivial edge moves")
-  expect_match(txt, "mediating blocks 4-38 variables")
-  # Then the decision: accept the approximation or refit under the joint
-  # specification, named as a different inferential target rather than a fix.
+  # First, what was measured, out of how many moves.
+  expect_match(txt, "an estimated 5.0% of edge decisions")
+  expect_match(txt, "50 of 9,900 moves compared")
+  expect_match(txt, "with 4 to 38 other variables involved")
+  # Then the choice: accept the approximation or refit under the joint
+  # specification, named as a different model.
   expect_match(txt, "accept the approximation or to refit with")
-  expect_match(txt, "targets a different model")
-  expect_match(txt, "reweighted by the per-graph normalizer")
-  # The larger audit comes after it: it says whether the flag is noise, it is
-  # not the remedy.
-  expect_match(txt, "Raising options\\(bgms.zratio_gauge_sweeps\\)")
+  expect_match(txt, "it is a different model")
+  expect_match(txt, "graphs is not the edge prior")
+  # The advice to compare more moves comes after it.
+  expect_match(txt, "raise options\\(bgms.zratio_gauge_sweeps\\)")
   expect_lt(
-    regexpr("audited 50 of", txt, fixed = TRUE),
-    regexpr("The decision is whether", txt, fixed = TRUE)
+    regexpr("50 of 9,900 moves compared", txt, fixed = TRUE),
+    regexpr("The choice is to accept", txt, fixed = TRUE)
   )
   expect_lt(
     regexpr("precision_graph_prior = \"joint\"", txt, fixed = TRUE),
-    regexpr("Raising options", txt, fixed = TRUE)
+    regexpr("raise options", txt, fixed = TRUE)
   )
 })
 
@@ -334,7 +333,7 @@ test_that("the extrapolation notice is graceful, gated, and back-compatible", {
   # whole-run share rather than claiming a phase for them.
   expect_message(
     bgms:::zratio_extrapolation_notice(list(mk(120, 73, 4000), mk(80, 66, 4000))),
-    "beyond its anchored size range \\(largest 73"
+    "was built for \\(the largest involved 73"
   )
   # Old-format chains without the counter -> silent (back-compatible).
   old = list(zratio = list(counters = c(n_hit = 0, n_pred = 10)))

@@ -39,7 +39,7 @@ test_that("the truncation guard fires at the default shape alpha = 1", {
 
   expect_warning(
     bgms:::zratio_constants(delta = 1, eta = 0.05, alpha = 1),
-    "retain visible mass at the grid edge"
+    "not close to zero at the end of the grid"
   )
 })
 
@@ -61,8 +61,8 @@ test_that("the shape warning stays gated on a non-exponential diagonal", {
       invokeRestart("muffleWarning")
     }
   )
-  expect_true(any(grepl("retain visible mass", msgs, fixed = TRUE)))
-  expect_false(any(grepl("certified range", msgs, fixed = TRUE)))
+  expect_true(any(grepl("not close to zero at the end of the grid", msgs, fixed = TRUE)))
+  expect_false(any(grepl("lies outside the range", msgs, fixed = TRUE)))
 })
 
 test_that("the Cauchy slab's own tail does not read as a truncated grid", {
@@ -111,7 +111,7 @@ test_that("a genuinely narrow grid still warns under the Cauchy slab", {
     warning = function(w) w
   )
   expect_s3_class(w, "condition")
-  expect_match(conditionMessage(w), "retain visible mass at the grid edge")
+  expect_match(conditionMessage(w), "not close to zero at the end of the grid")
 })
 
 test_that("a shape outside the certified range still warns about the shape", {
@@ -127,7 +127,7 @@ test_that("a shape outside the certified range still warns about the shape", {
       invokeRestart("muffleWarning")
     }
   )
-  expect_true(any(grepl("certified range", msgs, fixed = TRUE)))
+  expect_true(any(grepl("lies outside the range", msgs, fixed = TRUE)))
 
   # Inside the range a non-unit shape is silent on both counts.
   clear_zratio_constants_cache()

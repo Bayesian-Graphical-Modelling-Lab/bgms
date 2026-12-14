@@ -151,14 +151,6 @@ zratio_fit_surface_family = function(anchors) {
   )
 }
 
-# Build both family surfaces (CN + bipartite) for one analysis. `zc` is the
-# fit-time cell (zratio_cell_constants). Built for the Normal slab and for the
-# Cauchy slab (a scale-mixture of normals the oracle draws directly, so the same
-# anchor machinery covers it). Fenced to the supported Gamma-shape range: a
-# shape outside it returns NULL and the engine keeps the additive path.
-# max_size caps the anchor sizes at the reachable giant; components larger than
-# the trained hull clamp to its edge at deploy. The anchor grids come from
-# zratio_anchor_grids. Returns list(cn = <family>, bip = <family>) or NULL.
 # Session cache for the one-time surface build. The surface depends only on the
 # fit cell (delta, eta, alpha, slab) and the size cap, never on the data, so it
 # is built once per cell and reused. Backed by disk (same directory and toggle
@@ -373,6 +365,13 @@ zratio_anchor_grids_empty = function(cap) {
 # the cap cannot drift between them.
 .zratio_surface_size_cap = 80L
 
+# Fits the two functions, one per kind of component, that predict a
+# component's two moments from its size and density, for the constants `zc`
+# from zratio_cell_constants(). Returns list(cn = <family>, bip = <family>),
+# or NULL when the shape is outside
+# [.zratio_surface_shape_lo, .zratio_surface_shape_hi] or max_size is too
+# small to fit them. max_size is the largest component size the two functions
+# are fitted on.
 # `verbose` governs the build announcement and the completion line. It
 # defaults to the bgms.verbose option; zratio_attach_surface passes the fit's
 # own flag.
@@ -488,8 +487,8 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   verbose = isTRUE(verbose)
   if(verbose) {
     message(
-      "Building normalizing-constant corrections for the hierarchical ",
-      "precision prior (", cap, " variables, ", n_workers,
+      "Hierarchical prior specification: building the approximation of the ",
+      "ratio of normalizing constants (", cap, " variables, ", n_workers,
       if(n_workers == 1L) " core)." else " cores)."
     )
   }
@@ -498,17 +497,6 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   if(use_psock) {
     cl = parallel::makePSOCKcluster(cores)
     on.exit(parallel::stopCluster(cl), add = TRUE)
-    # The constructor's own default is getOption("mc.cores", 2L), so a worker
-    # count that failed to reach it does not announce itself -- the build just
-    # runs at a width nobody asked for, and under R CMD check that can be more
-    # than the two workers the policy allows. Read the cluster back and say so.
-    if(length(cl) != cores) {
-      stop(
-        "The z-ratio surface build asked for ", cores,
-        " PSOCK worker(s) and got ", length(cl),
-        ". The worker count did not reach the cluster constructor."
-      )
-    }
     res[ord] = parallel::parLapplyLB(cl, ord, job_fun)
   } else {
     mc = if(.Platform$OS.type == "unix") cores else 1L
@@ -537,7 +525,7 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   if(verbose) {
     secs = proc.time()[["elapsed"]] - t0
     message(
-      "Correction build complete (",
+      "Hierarchical prior specification: the approximation is built (",
       if(secs < 1) "< 1s" else paste0(round(secs), "s"), ")."
     )
   }
@@ -572,13 +560,8 @@ zratio_surface_build_cores = function(fit_cores) {
   normalize_parallel_cores(cores)
 }
 
-# Message the route taken when no surface is attached. Four cases, and they are
-# different claims, so they get different wordings: a shape past the top of the
-# validated range (isolated-edge routing, bounded), a shape below it (additive
-# path, unchanged), an analysis too small to anchor either family (additive
-# path, exact there), or a failed build inside the range (which must not
-# downgrade the fit silently). Shared by every sampler call site so the wordings
-# cannot drift apart.
+# Prints why no approximation was built: the shape is above the checked range,
+# below it, there are too few variables, or the build failed.
 #
 # @param zc    Cell constants.
 # @param size  Size cap the build was asked for; NA when unknown, which skips
@@ -586,50 +569,46 @@ zratio_surface_build_cores = function(fit_cores) {
 zratio_surface_fence_message = function(zc, size = NA_integer_) {
   if(zratio_mediation_off(zc)) {
     message(
-      "z-ratio: precision shape alpha = ", format(zc$alpha),
-      " is past the absolute-moment surface's validated range (up to shape ",
-      format(.zratio_surface_shape_hi),
-      "), so the mediating correction is switched off and every edge gets the ",
-      "isolated-edge ratio. At these shapes the Gamma diagonal concentrates ",
-      "the precision diagonal and the whole mediated correction is at most ",
-      "0.00028 nats, measured against a block-Gibbs reference at shapes 12, ",
-      "15 and 20; that is the entire error of this route, and it is roughly a ",
-      "tenth of the 0.003 nats the surface is claimed to within inside its ",
-      "range."
+      "Hierarchical prior specification: the shape of the Gamma prior on the ",
+      "precision diagonal (", format(zc$alpha), ") is above ",
+      format(.zratio_surface_shape_hi), ", the largest shape at which the ",
+      "approximation of the ratio of normalizing constants was compared with ",
+      "an MCMC reference. The fit uses for every edge the ratio of an edge ",
+      "whose two variables have no other edges, so the effect of the other ",
+      "edges on the ratio is left out."
     )
     if(zc$eta > .zratio_mediation_off_eta_hi) {
       message(
-        "z-ratio: that bound was measured at diagonal rates eta up to ",
-        format(.zratio_mediation_off_eta_hi), " and this fit runs at eta = ",
-        format(zc$eta),
-        ". Mediation grows with eta, so the same route deploys but the ",
-        "measured bound does not cover this cell."
+        "Hierarchical prior specification: the effect of the other edges on ",
+        "the ratio grows with eta, and this fit has eta = ", format(zc$eta),
+        ", above the largest eta (", format(.zratio_mediation_off_eta_hi),
+        ") for which that effect was computed. Here eta is the scale of the ",
+        "interaction prior times the rate of the Gamma prior on the precision ",
+        "diagonal."
       )
     }
   } else if(zc$alpha < .zratio_surface_shape_lo) {
     message(
-      "z-ratio: precision shape alpha = ", format(zc$alpha),
-      " -> additive path (coarser correction). The absolute-moment surface is ",
-      "scored against a block-Gibbs reference at shapes 0.5, 1, 2, 3 and 5, ",
-      "and deploys on the range those points span up to shape ",
-      format(.zratio_surface_shape_hi),
-      "; the interior of that range is interpolated, not measured. Below it ",
-      "the surface is unscored, and the additive path that serves instead is ",
-      "measurably coarse on common-neighbour mediating blocks."
+      "Hierarchical prior specification: the shape of the Gamma prior on the ",
+      "precision diagonal (", format(zc$alpha), ") is below ",
+      format(.zratio_surface_shape_lo), ", the smallest shape at which the ",
+      "approximation of the ratio of normalizing constants was compared with ",
+      "an MCMC reference. The fit uses a simpler approximation, which was ",
+      "less accurate than the first for edges whose two variables have ",
+      "neighbours in common."
     )
   } else if(!is.na(size) && zratio_anchor_grids_empty(as.integer(size))) {
     message(
-      "z-ratio: at ", as.integer(size), " variables no absolute-moment ",
-      "surface is built, and none is needed. A mediating block excludes the ",
-      "toggled edge's own two endpoints, so every component here is a single ",
-      "node or a single bridge, where the additive path that serves instead ",
-      "is exact."
+      "Hierarchical prior specification: with ", as.integer(size),
+      " variables the ratio of normalizing constants is computed exactly, so ",
+      "no approximation is built."
     )
   } else {
     message(
-      "z-ratio: the absolute-moment surface build failed -> additive ",
-      "path (coarser correction; the trust gauge quantifies the impact in ",
-      "fit$zratio_diag)."
+      "Hierarchical prior specification: building the approximation of the ",
+      "ratio of normalizing constants failed. The fit uses a simpler ",
+      "approximation, which is less accurate. fit$zratio_diag reports how it ",
+      "compares with a Monte Carlo estimate of the ratio in this fit."
     )
   }
 }

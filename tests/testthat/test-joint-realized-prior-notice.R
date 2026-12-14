@@ -19,14 +19,14 @@ notice = function(spec = "joint", model_type = "ggm", edge_selection = TRUE,
 
 test_that("the realized-prior notice fires for every edge prior under joint", {
   for(ep in c("Bernoulli", "Beta-Bernoulli", "Stochastic-Block")) {
-    expect_message(notice(edge_prior = ep), "realized edge-inclusion prior")
+    expect_message(notice(edge_prior = ep), "is not the one the edge prior states")
   }
 })
 
 test_that("the notice separates a learned from a fixed inclusion probability", {
-  expect_message(notice(edge_prior = "Bernoulli"), "nothing absorbs the tilt")
+  expect_message(notice(edge_prior = "Bernoulli"), "there is nothing to correct")
   for(ep in c("Beta-Bernoulli", "Stochastic-Block")) {
-    expect_message(notice(edge_prior = ep), "hyperparameter update is corrected")
+    expect_message(notice(edge_prior = ep), "updates of the hyperparameters are corrected")
   }
 })
 
@@ -72,7 +72,7 @@ test_that("bgm wires the realized-prior notice into the joint spec", {
     )
     msgs
   }
-  fires = function(msgs) any(grepl("realized edge-inclusion prior", msgs, fixed = TRUE))
+  fires = function(msgs) any(grepl("is not the one the edge prior states", msgs, fixed = TRUE))
 
   # The notice is about the joint specification, which is no longer the default
   # (F-010), so the firing case names it.

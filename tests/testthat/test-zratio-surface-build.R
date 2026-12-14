@@ -197,13 +197,13 @@ test_that("the build announcement follows the caller, not just the option", {
   )
   expect_message(
     bgms:::zratio_build_surfaces(zc, max_size = 6L, cores = 1L, verbose = TRUE),
-    "Building normalizing-constant corrections"
+    "building the approximation of the ratio of normalizing constants"
   )
 
   # With no verbose argument the option decides.
   expect_message(
     bgms:::zratio_build_surfaces(zc, max_size = 6L, cores = 1L),
-    "Building normalizing-constant corrections"
+    "building the approximation of the ratio of normalizing constants"
   )
   withr::local_options(bgms.verbose = FALSE)
   expect_no_message(
@@ -271,11 +271,11 @@ test_that("an analysis too small to anchor either family builds no surface", {
   for(cap in c(2L, 3L)) {
     expect_null(bgms:::zratio_build_surfaces(zc, max_size = cap, cores = 1L))
   }
-  # The route message says the surface is unnecessary here, not that its build
+  # The message says that no approximation is built here, not that its build
   # failed.
   expect_message(
     bgms:::zratio_surface_fence_message(list(alpha = 1, eta = 1), size = 3L),
-    "none is needed"
+    "no approximation is built"
   )
 })
 
@@ -289,7 +289,7 @@ test_that("a non-unit shape gets a raised anchor budget", {
   expect_equal(bgms:::zratio_anchor_shape_multiplier(0.5), 4L)
 })
 
-test_that("the fence message names the validated shapes and the reason", {
+test_that("the message for a shape below the range names the limit and the fallback", {
   withr::local_options(bgms.verbose = TRUE)
   # Below the range, where the additive kernel is what actually serves. A shape
   # ABOVE the range no longer reaches the additive path at all -- it routes to
@@ -299,13 +299,8 @@ test_that("the fence message names the validated shapes and the reason", {
   # fields are supplied directly; building the cell's constants would cost
   # seconds and none of them are read.
   zc = list(alpha = 0.25, eta = 2)
-  # The claim is the scored points, not the interval they span: the message
-  # must not read as if every shape in between had been measured.
-  expect_message(
-    bgms:::zratio_surface_fence_message(zc),
-    "shapes 0.5, 1, 2, 3 and 5"
-  )
-  expect_message(bgms:::zratio_surface_fence_message(zc), "interpolated, not measured")
+  expect_message(bgms:::zratio_surface_fence_message(zc), "is below 0.5")
+  expect_message(bgms:::zratio_surface_fence_message(zc), "simpler approximation")
 })
 
 test_that("the surface build is invariant to the core count", {
@@ -420,30 +415,4 @@ test_that("a worker count that is not one usable number collapses to one", {
     detectCores = function(...) NA_integer_, .package = "parallel"
   )
   expect_identical(bgms:::normalize_parallel_cores(2L), 2L)
-})
-
-test_that("the surface build refuses a cluster that is not the width asked for", {
-  skip_on_cran()
-  # The constructor's own default is getOption("mc.cores", 2L), so a worker
-  # count that failed to reach it does not announce itself: the build simply
-  # runs at a width nobody asked for. The builder reads the cluster back, and
-  # this is the read-back firing -- a cluster of the wrong length, however it
-  # got that way, stops the build with both numbers named. A stand-in cluster
-  # is enough: the check is on its length, and no job is ever dispatched.
-  withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
-    bgms.correction_table_cache = FALSE,
-    bgms.zratio_surface_psock = TRUE
-  )
-  stand_in = structure(list("node"), class = c("SOCKcluster", "cluster"))
-  local_mocked_bindings(
-    makePSOCKcluster = function(...) stand_in,
-    stopCluster = function(...) invisible(NULL),
-    .package = "parallel"
-  )
-  zc = bgms:::zratio_constants(0.5 * log(12), 3)
-  expect_error(
-    bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 2L),
-    "asked for 2 PSOCK worker\\(s\\) and got 1"
-  )
 })
