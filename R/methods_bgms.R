@@ -311,8 +311,8 @@ coef.bgms = function(object, ...) {
 #' @method $ bgms
 #' @export
 `$.bgms` = function(x, name) {
-  name = renamed_field(name)
   if(inherits(x, "S7_object")) {
+    name = renamed_field(x, name)
     S7::prop(x, name)
   } else {
     if(startsWith(name, "posterior_summary_")) {
@@ -335,9 +335,9 @@ coef.bgms = function(object, ...) {
 #' @method [[ bgms
 #' @export
 `[[.bgms` = function(x, name, ...) {
-  name = renamed_field(name)
   if(inherits(x, "S7_object")) {
     if(is.character(name)) {
+      name = renamed_field(x, name)
       S7::prop(x, name)
     } else {
       stop("numeric indexing is not supported for bgms objects")
@@ -358,15 +358,19 @@ coef.bgms = function(object, ...) {
 }
 
 
-# The field zratio_diag was renamed. The old name warns and gives the new one.
-renamed_field = function(name) {
+# The field zratio_diag was renamed. The old name warns and gives the new
+# field. A fit saved before the rename has only the old field, which is then
+# returned.
+renamed_field = function(x, name) {
   if(identical(name, "zratio_diag")) {
     lifecycle::deprecate_warn(
       "0.2.0.1", I("`fit$zratio_diag`"),
       I("`fit$prior_normalizing_ratio_accuracy`"),
       user_env = parent.frame(2)
     )
-    name = "prior_normalizing_ratio_accuracy"
+    if(S7::prop_exists(x, "prior_normalizing_ratio_accuracy")) {
+      name = "prior_normalizing_ratio_accuracy"
+    }
   }
   name
 }
