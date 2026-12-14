@@ -538,8 +538,9 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   surf
 }
 
-# Value of an option that was renamed. The new name is read first. When only
-# the old name is set, its value is used with a deprecation warning.
+# Returns the value of the option `new`. When that option is not set and the
+# deprecated option `old` is, the value of `old` is returned with a deprecation
+# warning. When neither is set, `default` is returned.
 renamed_option = function(new, old, default) {
   value = getOption(new)
   if(is.null(value) && !is.null(getOption(old))) {

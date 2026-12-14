@@ -358,9 +358,9 @@ coef.bgms = function(object, ...) {
 }
 
 
-# The field zratio_diag was renamed. The old name warns and gives the new
-# field. A fit saved before the rename has only the old field, which is then
-# returned.
+# Returns the name of the field to read. For the deprecated name zratio_diag
+# it warns and returns prior_normalizing_ratio_accuracy. A fit saved with bgms
+# 0.2.0.0 has no such field, and zratio_diag is returned for it.
 renamed_field = function(x, name) {
   if(identical(name, "zratio_diag")) {
     lifecycle::deprecate_warn(

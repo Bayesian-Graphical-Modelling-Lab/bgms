@@ -483,7 +483,7 @@ sample_ggm_prior = function(
         results,
         verbose = verbose, harm_inputs = harm_inputs
       )
-    # The result is also returned under its old name.
+    # The result is also returned under the deprecated name.
     out$zratio_diagnostics = out$prior_normalizing_ratio_accuracy
     if(isTRUE(verbose) &&
       isTRUE(out$prior_normalizing_ratio_accuracy$flagged)) {

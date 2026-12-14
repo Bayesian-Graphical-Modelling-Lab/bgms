@@ -277,12 +277,11 @@ released from this line yet.
   field has been removed.
 
 * `summarize_zratio_gauge()` is renamed to
-  `summarize_prior_normalizing_ratio_accuracy()`. The other names with `zratio`
-  are renamed with it: `fit$zratio_diag` is now
-  `fit$prior_normalizing_ratio_accuracy`, the argument and returned element
-  `zratio_diagnostics` of `sample_ggm_prior()` are now
-  `prior_normalizing_ratio_accuracy`, and the options
-  `bgms.zratio_gauge_sweeps` and `bgms.zratio_surface_cores` are now
+  `summarize_prior_normalizing_ratio_accuracy()`, and `fit$zratio_diag` to
+  `fit$prior_normalizing_ratio_accuracy`. In `sample_ggm_prior()` the argument
+  and returned element `zratio_diagnostics` are now
+  `prior_normalizing_ratio_accuracy`. The options `bgms.zratio_gauge_sweeps`
+  and `bgms.zratio_surface_cores` are now
   `bgms.prior_normalizing_ratio_accuracy_sweeps` and
   `bgms.prior_normalizing_ratio_cores`. The old names still work and are
   deprecated.
