@@ -571,17 +571,17 @@ zratio_surface_fence_message = function(zc, size = NA_integer_) {
     message(
       "Hierarchical prior specification: the shape of the Gamma prior on the ",
       "precision diagonal (", format(zc$alpha), ") is above ",
-      format(.zratio_surface_shape_hi), ", the largest shape for which the ",
-      "approximation of the ratio of normalizing constants was checked. The ",
-      "fit uses for every edge the ratio of an edge whose two variables have ",
-      "no other edges, so the effect of the other edges on the ratio is left ",
-      "out. In checks at shapes 12, 15 and 20 that effect was at most 0.00028 ",
-      "on the log scale."
+      format(.zratio_surface_shape_hi), ", the largest shape at which the ",
+      "approximation of the ratio of normalizing constants was compared with ",
+      "an MCMC reference. The fit uses for every edge the ratio of an edge ",
+      "whose two variables have no other edges, so the effect of the other ",
+      "edges on the ratio is left out. Computed by MCMC at shapes 12, 15 and ",
+      "20, that effect was at most 0.00028 on the log scale."
     )
     if(zc$eta > .zratio_mediation_off_eta_hi) {
       message(
-        "Hierarchical prior specification: the checks that gave 0.00028 were ",
-        "done for eta up to ", format(.zratio_mediation_off_eta_hi),
+        "Hierarchical prior specification: the computations that gave ",
+        "0.00028 were done for eta up to ", format(.zratio_mediation_off_eta_hi),
         ", and this fit has eta = ", format(zc$eta), ". Here eta is the scale ",
         "of the interaction prior times the rate of the Gamma prior on the ",
         "precision diagonal. Leaving out the other edges changes the ratio ",
@@ -593,10 +593,11 @@ zratio_surface_fence_message = function(zc, size = NA_integer_) {
     message(
       "Hierarchical prior specification: the shape of the Gamma prior on the ",
       "precision diagonal (", format(zc$alpha), ") is below ",
-      format(.zratio_surface_shape_lo), ", the smallest shape for which the ",
-      "approximation of the ratio of normalizing constants was checked. The ",
-      "fit uses a simpler approximation, which was less accurate in checks ",
-      "for edges whose two variables have neighbours in common."
+      format(.zratio_surface_shape_lo), ", the smallest shape at which the ",
+      "approximation of the ratio of normalizing constants was compared with ",
+      "an MCMC reference. The fit uses a simpler approximation, which was ",
+      "less accurate than the first for edges whose two variables have ",
+      "neighbours in common."
     )
   } else if(!is.na(size) && zratio_anchor_grids_empty(as.integer(size))) {
     message(
@@ -608,8 +609,8 @@ zratio_surface_fence_message = function(zc, size = NA_integer_) {
     message(
       "Hierarchical prior specification: building the approximation of the ",
       "ratio of normalizing constants failed. The fit uses a simpler ",
-      "approximation, which is less accurate. fit$zratio_diag reports a check ",
-      "of its accuracy."
+      "approximation, which is less accurate. fit$zratio_diag reports how it ",
+      "compares with a Monte Carlo estimate of the ratio in this fit."
     )
   }
 }

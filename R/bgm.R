@@ -197,18 +197,20 @@
 #'       marginal is exactly the edge prior \eqn{\pi(\Gamma)}. A move that
 #'       adds or removes an edge needs the ratio of the normalizing constants
 #'       of the two graphs. This ratio is approximated, and the approximation
-#'       is built once at the start of the fit. In checks it differed from an
-#'       MCMC reference by about 0.003 on the log scale.
-#'       The approximation was checked for \code{gamma_prior()} shapes from
-#'       0.5 to 10. For a shape outside that range the fit uses another
-#'       calculation and, when \code{verbose = TRUE}, prints a message that
-#'       says which one.
-#'       After sampling, each chain redoes some of its edge decisions with the
-#'       exact calculation. The result is returned as \code{fit$zratio_diag}
-#'       (see \code{\link{summarize_zratio_gauge}}), and a flagged chain is
+#'       is built once at the start of the fit. It was compared with an MCMC
+#'       reference for \code{gamma_prior()} shapes from 0.5 to 10 and differed
+#'       from it by about 0.003 on the log scale. For a shape outside that
+#'       range the fit uses another calculation and, when
+#'       \code{verbose = TRUE}, prints a message that says which one.
+#'       After sampling, each chain runs a few extra sweeps of edge moves. For
+#'       moves in these sweeps, the acceptance probability computed with the
+#'       approximation is compared with the one computed with a Monte Carlo
+#'       estimate of the ratio. The stored draws are not changed. The
+#'       result is returned as \code{fit$zratio_diag} (see
+#'       \code{\link{summarize_zratio_gauge}}), and a flagged chain is
 #'       reported with the other sampler warnings.
-#'       \code{options(bgms.zratio_gauge_sweeps = 0L)} turns this check off,
-#'       and \code{fit$zratio_diag} is then \code{NULL}.
+#'       \code{options(bgms.zratio_gauge_sweeps = 0L)} turns the extra sweeps
+#'       off, and \code{fit$zratio_diag} is then \code{NULL}.
 #'       Requires a \code{normal_prior()} or \code{cauchy_prior()} interaction
 #'       prior. On mixed data only the edges between two continuous variables
 #'       are affected.}
@@ -222,8 +224,8 @@
 #'   \itemize{
 #'     \item With \code{edge_selection = FALSE} the graph is fixed, there is
 #'       nothing to normalize across, and the two specifications coincide
-#'       exactly. The approximation is not built, the check does not run,
-#'       and \code{fit$zratio_diag} is \code{NULL}.
+#'       exactly. The approximation is not built, the extra sweeps do not
+#'       run, and \code{fit$zratio_diag} is \code{NULL}.
 #'     \item With no continuous precision block — an ordinal model, or mixed
 #'       data with fewer than two continuous variables — there is no \eqn{K}
 #'       for the argument to refer to. A message reports this when the

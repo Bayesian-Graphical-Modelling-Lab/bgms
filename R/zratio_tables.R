@@ -514,9 +514,9 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
       "precision diagonal (", format(alpha), ") lies outside the range [",
       format(.zratio_constants_shape_lo), ", ",
       format(.zratio_constants_shape_hi),
-      "] for which the numerical integration in the approximation of the ",
-      "ratio of normalizing constants was checked. The approximation may be ",
-      "less accurate.",
+      "] in which the numerical integration in the approximation of the ",
+      "ratio of normalizing constants was compared with more accurate rules. ",
+      "The approximation may be less accurate.",
       call. = FALSE
     )
   }

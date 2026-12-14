@@ -113,10 +113,12 @@ updates of the hyperparameters need no correction), and for a Bernoulli
 edge prior (no hyperparameters to correct).}
 
 \item{zratio_diagnostics}{Logical (default \code{TRUE}). Only for
-\code{spec = "hierarchical"}: after sampling, redo some of the chain's
-edge decisions with the exact calculation and attach the result (see
+\code{spec = "hierarchical"}: after sampling, run a few extra sweeps of
+edge moves in which the acceptance probability computed with the
+approximation is compared with the one computed with a Monte Carlo
+estimate of the ratio, and attach the result (see
 \code{\link{summarize_zratio_gauge}}). Problems are printed when
-\code{verbose}. The number of sweeps used is set by
+\code{verbose}. The number of extra sweeps is set by
 \code{options(bgms.zratio_gauge_sweeps)}.}
 }
 \value{
@@ -153,7 +155,7 @@ matrix (\code{n_samples x p}) of sampled cluster allocations
 (1-based).}
 \item{\code{zratio_diagnostics}}{Only with
 \code{spec = "hierarchical"} and \code{zratio_diagnostics = TRUE}:
-the result of that check, as returned by
+the result of that comparison, as returned by
 \code{\link{summarize_zratio_gauge}}.}
 }
 }
