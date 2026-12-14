@@ -276,27 +276,25 @@ released from this line yet.
   the NUTS warmup sets its own initial step size. The returned `step_size`
   field has been removed.
 
-* `summarize_zratio_gauge()` is renamed to
-  `summarize_prior_normalizing_ratio_accuracy()`, and `fit$zratio_diag` to
-  `fit$prior_normalizing_ratio_accuracy`. In `sample_ggm_prior()` the argument
-  and returned element `zratio_diagnostics` are now
-  `prior_normalizing_ratio_accuracy`. The options `bgms.zratio_gauge_sweeps`
-  and `bgms.zratio_surface_cores` are now
-  `bgms.prior_normalizing_ratio_accuracy_sweeps` and
-  `bgms.prior_normalizing_ratio_cores`. The old names still work and are
-  deprecated.
+* `summarize_zratio_gauge()` is deprecated in favour of
+  `summarize_prior_normalizing_ratio_accuracy()`.
 
-* The fields of the result of `summarize_prior_normalizing_ratio_accuracy()`
-  have new names. `flip_rate` is now
-  `fraction_decisions_changed`, `harm_pred` is now
-  `inclusion_probability_change`, and the other columns of `per_chain` and the
-  two thresholds are renamed as well;
-  `?summarize_prior_normalizing_ratio_accuracy` lists them. The arguments
-  `threshold`, `harm_inputs` and `harm_threshold` are now
-  `decisions_changed_threshold`, `inclusion_probability_inputs` and
-  `inclusion_probability_change_threshold`. Read through a deprecated name, the
-  result keeps the field names of 0.2.0.0, and `summarize_zratio_gauge()`
-  keeps its arguments.
+* `fit$zratio_diag` is deprecated in favour of
+  `fit$prior_normalizing_ratio_accuracy`.
+
+* In `sample_ggm_prior()`, the argument `zratio_diagnostics` and the returned
+  element with that name are deprecated in favour of
+  `prior_normalizing_ratio_accuracy`.
+
+* The options `bgms.zratio_gauge_sweeps` and `bgms.zratio_surface_cores` are
+  deprecated in favour of `bgms.prior_normalizing_ratio_accuracy_sweeps` and
+  `bgms.prior_normalizing_ratio_cores`.
+
+* `summarize_prior_normalizing_ratio_accuracy()` names its arguments and the
+  fields of its result by what they hold, for example
+  `fraction_decisions_changed` where `summarize_zratio_gauge()` has
+  `flip_rate`. A result read through `summarize_zratio_gauge()`,
+  `fit$zratio_diag` or `$zratio_diagnostics` keeps the field names of 0.2.0.0.
 
 ## Documentation
 
