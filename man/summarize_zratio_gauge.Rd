@@ -2,7 +2,7 @@
 % Please edit documentation in R/zratio_gauge.R
 \name{summarize_zratio_gauge}
 \alias{summarize_zratio_gauge}
-\title{Summarize the Hierarchical Prior Trust Gauge}
+\title{Summarize the Check of the Hierarchical Prior Approximation}
 \usage{
 summarize_zratio_gauge(
   chains,
@@ -13,160 +13,118 @@ summarize_zratio_gauge(
 )
 }
 \arguments{
-\item{chains}{List of per-chain sampler outputs, each carrying a
-\code{zratio$gauge} block (\code{flip_rate}, \code{noise_floor},
+\item{chains}{List of per-chain sampler outputs, each with a
+\code{zratio$gauge} element (\code{flip_rate}, \code{noise_floor},
 \code{se_mean}, \code{se_sd}, \code{se_mcse}, \code{n_ent}, \code{n_ref},
 \code{n_capped}).}
 
-\item{threshold}{Numeric flag threshold on \code{flip_rate} (default
+\item{threshold}{Numeric. Flag threshold on \code{flip_rate} (default
 \code{0.01}).}
 
-\item{verbose}{Logical: message flagged chains (default \code{TRUE}).}
+\item{verbose}{Logical. Print the flagged chains (default \code{TRUE}).}
 
-\item{harm_inputs}{Optional list enabling the \code{harm_pred} channel:
-\code{pip} (a list with one numeric vector of posterior edge-inclusion
-probabilities per chain, over the audited block, which is every edge on a
-Gaussian graphical model and the continuous-continuous block on a mixed
-model) and, for a Beta-Bernoulli edge prior, its shape
+\item{harm_inputs}{Optional list needed to compute \code{harm_pred}:
+\code{pip}, a list with one numeric vector per chain of the posterior
+inclusion probabilities of the edges the approximation applies to (every
+edge in a Gaussian graphical model, the edges between two continuous
+variables in a mixed model), and, for a Beta-Bernoulli edge prior, its
 parameters \code{a} and \code{b} (\code{NULL} for a fixed inclusion
-probability). An optional \code{pool_pip}, of the same shape as
-\code{pip}, gives the edges the shared inclusion parameter is drawn from
-when that pool is wider than the audited block, as on a mixed fit; omit it
-when the two coincide. When \code{NULL} (default) the \code{harm_pred}
-columns are \code{NA} and only the \code{flip_rate} channel flags.}
+probability). In a mixed model the inclusion probability is shared by
+more edges than those; give the inclusion probabilities of all of them
+as \code{pool_pip}, in the same form as \code{pip}. With \code{NULL}
+(default) \code{harm_pred} is \code{NA} and only \code{flip_rate} flags.}
 
-\item{harm_threshold}{Numeric flag threshold on \code{harm_pred}, in
-inclusion-probability units (default \code{0.02}). The default sits above
-the spread this projection shows across healthy reference fits and below
-its value on a known-biased reference kernel, near the geometric midpoint
-of the two, so a flag marks a projected distortion outside anything a
-healthy fit produces.}
+\item{harm_threshold}{Numeric. Flag threshold on \code{harm_pred}, in units
+of inclusion probability (default \code{0.02}). The default lies between
+the values seen in fits known to be accurate and in a fit known to be
+biased.}
 }
 \value{
 An invisible named list:
 \describe{
-\item{\code{per_chain}}{Data frame, one row per chain: \code{flip_rate},
-its \code{flag}, the signed mean and spread of the log-ratio error
-(\code{se_mean}, \code{se_sd}), the reference-noise component
-\code{se_mcse} and combined standard error \code{se_se} of
-\code{se_mean}, the reference \code{noise_floor}, the pair counts
-(\code{n_ent} non-trivial seen, \code{n_ref} referenced,
-\code{n_capped} cap hits), the mediating-block sizes the audit
-covered (\code{block_lo}, \code{block_hi}), and the harm channel
-(\code{amplification},
-\code{kappa} = the predicted mean-inclusion shift per nat of coherent
-error, \code{harm_pred}, \code{harm_flag}).}
-\item{\code{threshold}}{The flag tolerance on \code{flip_rate}.}
-\item{\code{harm_threshold}}{The flag tolerance on \code{harm_pred}.}
-\item{\code{flagged}}{Logical: any chain flagged on either channel.}
+\item{\code{per_chain}}{Data frame with one row per chain:
+\code{flip_rate} and its \code{flag}; the mean and standard deviation
+of the error of the approximated log ratio (\code{se_mean},
+\code{se_sd}); the Monte Carlo part \code{se_mcse} and the total
+\code{se_se} of the standard error of \code{se_mean}; the Monte Carlo
+error of \code{flip_rate} (\code{noise_floor}); the number of
+decisions that qualified (\code{n_ent}), were redone (\code{n_ref})
+and were skipped (\code{n_capped}); the smallest and largest number
+of other variables in a redone decision (\code{block_lo},
+\code{block_hi}); \code{amplification} (\code{A} above); \code{kappa}
+(\code{m A}, the predicted shift per unit of error); \code{harm_pred}
+and \code{harm_flag}.}
+\item{\code{threshold}}{The flag threshold on \code{flip_rate}.}
+\item{\code{harm_threshold}}{The flag threshold on \code{harm_pred}.}
+\item{\code{flagged}}{Logical. \code{TRUE} when any chain is flagged on
+either statistic.}
 }
 }
 \description{
-Reports the per-chain trust gauge for the hierarchical graph
-prior. Under that prior the sampler decides each edge with a fast
-approximation; in a set of assessment sweeps after sampling the gauge redoes
-a subset of each chain's own edge decisions with the exact calculation and
-records two statistics per chain:
+Under the hierarchical prior specification the sampler decides
+each edge with an approximation of the ratio of normalizing constants. After
+sampling, each chain redoes some of its edge decisions with the exact
+calculation, which is computed by Monte Carlo. This function reports two
+statistics per chain:
 \describe{
-\item{\code{flip_rate}}{The fraction of add/remove decisions that would
-come out differently under the exact calculation. A chain is flagged on
-this channel when \code{flip_rate} exceeds the tolerance by more than
-the exact reference's own Monte-Carlo noise. This channel detects error
-that changed decisions the chain actually made; it is insensitive to a
-small coherent error at chains whose decisions are far from their
-accept/reject boundaries.}
-\item{\code{harm_pred}}{The projected distortion of the mean posterior
-inclusion probability under the measured approximation error, a
-first-order (linear-response) quantity targeted at coherent error:
-\code{harm_pred = |mean(m_e s_e)| * A}, where \code{s_e} is the signed
-log-ratio error of audited edge \code{e} against the exact reference,
-\code{m_e = p_e (1 - p_e)} is that edge's inclusion sensitivity, and
-\code{A = 1 / (1 - g)} is the inclusion-probability feedback
-amplification with linearized gain
-\code{g = E m / (theta (1 - theta) (a + b + E))},
-\code{m = mean(p_e (1 - p_e))} over all edges, under a Beta-Bernoulli
-edge prior (for a fixed inclusion probability \code{g = 0}, so
-\code{A = 1}). When the per-pair audit stream is unavailable the
-unweighted form \code{|se_mean| * m * A} is used. A chain is flagged
-on this channel when \code{harm_pred} exceeds the tolerance and the
-weighted error is resolved above twice its standard error (per-edge
-cluster-robust spread plus the reference Monte-Carlo noise). This
-channel detects coherent error whose equilibrium effect exceeds the
-tolerance even when no individual decision visibly flips; it targets
-the mean-inclusion shift and does not bound edge-specific distortions
-that cancel in the mean. It is computed for Bernoulli and
-Beta-Bernoulli edge priors; under other priors it is \code{NA}.}
+\item{\code{flip_rate}}{The fraction of the redone decisions that come
+out differently under the exact calculation. A chain is flagged when
+\code{flip_rate} exceeds \code{threshold} by more than the Monte Carlo
+error of the exact calculation.}
+\item{\code{harm_pred}}{The predicted shift of the mean posterior
+inclusion probability caused by the measured error. A chain is flagged
+when \code{harm_pred} exceeds \code{harm_threshold} and the measured
+error is more than twice its standard error. It is computed for
+Bernoulli and Beta-Bernoulli edge priors and is \code{NA} otherwise.}
 }
 
-The gauge reads the \code{zratio$gauge} block that the sampler attaches
-under the hierarchical prior; it does not re-scan the stored draws.
+The function reads the \code{zratio$gauge} element of each chain's sampler
+output; it does not use the stored draws.
 }
 \details{
-The gauge audits only the edge moves whose mediating block is non-trivial
-(two or more variables). On a sparse posterior no block reaches that size,
-the normalizer ratio is exact, and the gauge reports nothing because there
-is nothing to audit: silence there is exactness, not blindness. The cost
-follows the same rule -- it is zero where the approximation is exact and
-grows with the size of the blocks the chain actually visits.
+A decision is redone only when the ratio of that edge depends on two or
+more other variables. Otherwise the approximation is exact. In a sparse
+graph few or no decisions qualify, and the result can be empty.
 
-The audit is a sample. Each sweep references a capped number of edge moves,
-so on a dense large graph a few tens of moves stand in for tens of
-thousands of non-trivial ones (\code{n_ref} against \code{n_ent}, with the
-remainder counted in \code{n_capped}). That sample resolves coherent error
--- error with a consistent sign across edges, which is what
-\code{harm_pred} projects onto the inclusion-probability scale and what
-shifts a recovered network. It does not resolve rare edge-specific
-failures: \code{flip_rate} is the flip rate among audited decisions, not a
-per-edge guarantee over all of them.
+Each sweep redoes a limited number of decisions, so in a dense graph on
+many variables the redone decisions are a small sample: \code{n_ref} of the
+\code{n_ent} that qualify, with the rest counted in \code{n_capped}. An
+error with the same sign for every edge shows up in such a sample. An error
+on a few specific edges may not, because \code{flip_rate} is the rate among
+the redone decisions only.
+
+\code{harm_pred} is \code{|mean(m_e s_e)| * A}. Here \code{s_e} is the error
+of the approximated log ratio in redone decision \code{e}, and
+\code{m_e = p_e (1 - p_e)}, with \code{p_e} the posterior inclusion
+probability of that edge. \code{A = 1 / (1 - g)} is larger than 1 under a
+Beta-Bernoulli edge prior with parameters \code{a} and \code{b}, where a
+shift in the number of edges also shifts the inclusion probability that is
+learned from them. There \code{g = E m / (theta (1 - theta) (a + b + E))},
+with \code{E} the number of edges, \code{m} the mean of
+\code{p_e (1 - p_e)} over all edges, and \code{theta} the estimated
+inclusion probability. For a fixed inclusion probability \code{g = 0} and
+\code{A = 1}. When the errors per decision are not available,
+\code{|se_mean| * m * A} is used.
 }
-\section{When the additive correction collapses}{
+\section{Shapes below 0.5}{
 
-Below a \code{gamma_prior()} diagonal shape of 0.5 the per-edge correction
-is the additive kernel rather than the fitted surface. That kernel sums
-per-channel moment constants over the mediating block's node and edge
-counts and passes the pair to a saddle map, which returns a ratio of 1 --
-log-ratio exactly 0 -- whenever the first moment is not positive. On a
-common-neighbour block the edge constant is a difference and is negative in
-most cells, while the edge count grows as the square of the block size
-against a linear node count, so the sum crosses zero at a size the cell and
-the density fix. Past that size the ratio is \emph{discarded}, not
-approximated: those edge decisions are made with no correction at all.
-
-MEASURED over 4160 cells spanning both interaction slabs, both block
-families, ten diagonal shapes, two standardized rates, thirteen block sizes
-and four densities: the moment-sign condition accounts for the collapse in
-every one of them, and a closed-form expression for the size at which it
-fires matches an exact size-by-size scan in 40 of 40 cells. Bipartite
-bridge blocks are unaffected, since only the positive bridge constant
-contributes there.
-
-That boundary is not a single number. It moves with the cell and with the
-determinant-tilt exponent \code{delta}, and \code{bgm()} resolves
-\code{delta} from the model dimension by default
-(\eqn{0.5 \log p}), which is also what bounds the largest possible
-mediating block at \eqn{p - 2}. Both therefore move together. MEASURED at
-the default \code{delta} across \eqn{p} from 6 to 120: the boundary runs
-from about 12 to 32 common-neighbour variables, and the collapse is
-\emph{out of reach} at small \eqn{p} (the largest possible block is below
-the boundary) and reachable from roughly 20 to 30 variables upward. A fit
-below that is not exposed to this at all.
-
-The per-chain \code{counters} vector records \code{n_collapsed} and
-\code{max_collapse_size}, and a fit on which it happened says so in a
-note. This is a documented limitation of the fallback kernel and not a
-property of the surface, which serves every shape from 0.5 up.
+Below a \code{gamma_prior()} shape of 0.5 the fit uses a simpler
+approximation. For an edge whose two variables have many neighbours in
+common it can fail, and that edge decision is then made without the
+ratio. The \code{zratio$counters} element of a chain's output records how
+often this happened (\code{n_collapsed}) and the largest number of common
+neighbours involved (\code{max_collapse_size}), and the fit prints a
+note. In checks at the default \code{delta} this started between about 12
+and 32 common neighbours, so a model with fewer than about 20 variables
+was not affected.
 }
 
-\section{Fits that route around the correction entirely}{
+\section{Shapes above 10}{
 
-Above the Gamma diagonal shape range the correction is scored on, the
-mediating correction is switched off and every edge is served the
-isolated-edge normalizer ratio, which is exact for an edge with no
-mediating structure. The per-chain \code{counters} vector records this as
-\code{n_isolated}, and a fit that took the route says so in a note
-reporting the measured bound on what it leaves out. The gauge still runs
-there and still measures that residual directly, so a flag on such a fit is
-as meaningful as on any other.
+Above a \code{gamma_prior()} shape of 10 every edge gets the ratio of an
+edge whose two variables have no other edges. \code{zratio$counters}
+records this as \code{n_isolated}, and the fit prints a note. The check
+after sampling still runs for such a fit.
 }
 
 \examples{
