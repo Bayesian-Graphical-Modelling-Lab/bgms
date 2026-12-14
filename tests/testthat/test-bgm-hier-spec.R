@@ -214,7 +214,6 @@ test_that("the hierarchical spec runs at the smallest analyses", {
   # which is exact at these block sizes. From 4 variables up both families
   # anchor and the surface is built as usual.
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE
   )
   for(q in 2:5) {

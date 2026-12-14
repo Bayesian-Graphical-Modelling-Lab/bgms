@@ -99,8 +99,7 @@ on.exit({
   assign(".zratio_surface_shape_hi", fence_old[2], envir = ns)
 }, add = TRUE)
 
-options(bgms.zratio_surface_cache = FALSE, bgms.correction_table_cache = FALSE,
-        bgms.verbose = FALSE)
+options(bgms.correction_table_cache = FALSE, bgms.verbose = FALSE)
 
 rows = list()
 for(alpha in shapes) {

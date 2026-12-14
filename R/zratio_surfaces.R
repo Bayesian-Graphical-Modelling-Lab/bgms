@@ -398,12 +398,8 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   # Get-or-build: the build is data-independent, so a repeat fit of the same
   # cell returns the cached surface (session memory first, then disk) instead of
   # re-running the anchor sweeps. Disable with
-  # options(bgms.zratio_surface_cache = FALSE); it also follows
-  # options(bgms.correction_table_cache) so one switch governs both.
-  use_cache = isTRUE(getOption(
-    "bgms.zratio_surface_cache",
-    correction_cache_enabled()
-  ))
+  # options(bgms.correction_table_cache = FALSE).
+  use_cache = correction_cache_enabled()
   cache_file = NULL
   if(use_cache) {
     key = zratio_surface_cache_key(zc, cap, seed0)

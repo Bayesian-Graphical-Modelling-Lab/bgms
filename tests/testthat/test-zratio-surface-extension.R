@@ -78,7 +78,6 @@ test_that("the extension beats the freeze against block-Gibbs gold", {
   skip_on_cran()
   skip_unless_certification()
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE
   )
   zc = bgms:::zratio_constants(0.5 * log(12), 2)

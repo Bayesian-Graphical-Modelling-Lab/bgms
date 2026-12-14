@@ -48,8 +48,7 @@ for(nm in c(".zratio_surface_shape_lo", ".zratio_surface_shape_hi")) {
 assign(".zratio_surface_shape_lo", 0, envir = ns)
 assign(".zratio_surface_shape_hi", Inf, envir = ns)
 
-options(bgms.zratio_surface_cache = FALSE, bgms.correction_table_cache = FALSE,
-        bgms.verbose = FALSE)
+options(bgms.correction_table_cache = FALSE, bgms.verbose = FALSE)
 
 constants = function(eta, alpha) {
   suppressWarnings(bgms:::zratio_constants(DELTA, eta, alpha = alpha))
