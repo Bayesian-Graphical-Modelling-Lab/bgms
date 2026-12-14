@@ -93,8 +93,8 @@ released from this line yet.
   fit reweighted to a doubled scale reproduce direct refits to within 0.01 in
   inclusion probability. The removed `vary = "slab"` sweep held the raw rate
   fixed; there the graph-dependent constant changes with the scale and the
-  weights did not carry it, and its refits ran with Z-ratio constants for the
-  original rate. A fit whose diagonal prior was given
+  weights did not carry it, and its refits approximated the ratio of
+  normalizing constants for the original rate. A fit whose diagonal prior was given
   as a raw `rate` now stops with an error; the man page shows how to compare
   refits at a few slab scales directly for such a fit.
 
@@ -127,9 +127,10 @@ released from this line yet.
   failed silently (`NA` through the isotonic fit in the ordinal branch, silent
   clamping in the Blume-Capel branch).
 
-* The Z-ratio truncation check runs on every table build; it was gated
-  together with the `alpha != 1` shape warning, so the default-shape cells it
-  was built for went unchecked. The shape warning keeps its gate.
+* Under `precision_graph_prior = "hierarchical"`, the warning that two
+  integrals are not close to zero at the end of their grid is given for every
+  shape of the Gamma prior on the precision diagonal. It was given only for
+  shapes other than 1.
 
 * Deployed correction-table slopes for the hierarchical and SBM graph priors
   are computed after aggregating tied grid points: isotonic regression
@@ -256,12 +257,12 @@ released from this line yet.
   difference rows separately, which is a different cause with a different
   reading.
 
-* The advice printed for a flagged trust-gauge chain leads with the decision the
-  flag poses: accept the approximation, or refit with
-  `precision_graph_prior = "joint"`, which avoids the approximation but targets a
-  different model. Raising `options(bgms.zratio_gauge_sweeps)` and refitting
-  follows it, as the measurement that says whether the flag is noise rather than
-  as the first thing to try. `vignette("diagnostics")` gives the same order.
+* The advice printed for a chain that is flagged under
+  `precision_graph_prior = "hierarchical"` first states the choice: accept the
+  approximation, or refit with `precision_graph_prior = "joint"`, which is a
+  different model. The advice to raise `options(bgms.zratio_gauge_sweeps)` and
+  refit, to see whether the flag is Monte Carlo error, follows it.
+  `vignette("diagnostics")` gives the same order.
 
 ## Deprecations
 
@@ -636,9 +637,7 @@ logarithm.
   continuous block the graph marginal is reweighted by the per-graph normalizer
   (positive-definite-cone mass shaped by the determinant tilt), so
   continuous-continuous edges do not keep the edge-prior marginal at any
-  `delta` — with a uniform Beta-Bernoulli hyperprior at 3 variables the prior
-  edge probability is about 0.37 rather than 0.5, and a fixed
-  `bernoulli_prior(0.5)` at `delta = 0` lands near 0.27. The values are read
+  `delta`. The values are read
   from the cached correction table (`bernoulli_prior()`,
   `beta_bernoulli_prior()`) or estimated by a prior-only chain with the fit's
   own correction settings (`sbm_prior()`, cached on the fit). Mixed models
@@ -957,200 +956,80 @@ logarithm.
   builds. The bar follows `display_progress` (the same control as the sampler's
   bar), not the advisory `bgms.verbose` flag.
 
-* Under `precision_graph_prior = "joint"`, a fit with edge
-  selection on a continuous precision block reports once that the realized
-  edge-inclusion prior is `pi(Gamma) * Z(Gamma)`, the edge prior reweighted by
-  the per-graph normalizer, rather than the nominal edge prior. This holds for
-  every edge prior: at three variables a uniform `beta_bernoulli_prior(1, 1)`
-  realizes about 0.37 and a fixed `bernoulli_prior(0.5)` at `delta = 0` realizes
-  about 0.27. With a learned inclusion probability (`beta_bernoulli_prior()`,
-  `sbm_prior()`) the corrected hyperparameter update keeps the update coherent
-  with the joint model but does not restore the nominal prior; with a fixed
-  inclusion probability nothing absorbs the tilt. The message follows `verbose`
-  (and the advisory `bgms.verbose` flag) and points to
-  `extract_prior_inclusion_probabilities()` for the realized prior and to
-  `precision_graph_prior = "hierarchical"` for the nominal one.
+* Under `precision_graph_prior = "joint"`, a fit with edge selection on
+  continuous variables prints a message that the prior probability that an
+  edge is included is not the one the edge prior states, because the prior on
+  graphs is proportional to `pi(Gamma) * Z(Gamma)`. With `beta_bernoulli_prior()` or
+  `sbm_prior()` the updates of the hyperparameters are corrected for this, but
+  the prior inclusion probability still differs. The message follows `verbose`
+  and points to `extract_prior_inclusion_probabilities()` and to
+  `precision_graph_prior = "hierarchical"`.
 
 **The hierarchical precision-graph prior (continuous and mixed models).**
 
 * `precision_graph_prior = "hierarchical"` is the default on continuous and
-  mixed models. It composes the edge prior and the precision prior as
-  `p(Gamma) p(K | Gamma)` with `p(K | Gamma)` normalized per graph, so the
-  graph marginal is exactly the edge prior; under
-  `precision_graph_prior = "joint"` it is that prior reweighted by the
-  per-graph normalizer. Both specifications are fully supported; the default
-  is the one whose graph marginal is the prior you wrote down. Each edge move evaluates the normalizer ratio with a fast
-  per-component surface approximation, built once per analysis at the fixed
-  `(eta, delta)` from block-Gibbs anchors. It requires `edge_selection = TRUE`
-  and a `normal_prior()` or `cauchy_prior()` interaction prior; the precision
-  scale prior may be `exponential_prior()` or a `gamma_prior()` of any shape. On
-  mixed models the specification normalizes the continuous block
-  `p(K_yy | Gamma_yy)`: the approximation enters the continuous-continuous edge
-  moves only, and at least two continuous variables are required. The same
-  specification is available in `sample_ggm_prior(spec = "hierarchical")`. In
-  simulation checks with data (50 variables, n = 25, Beta-Bernoulli(2, 4)) the
-  posterior inclusion probabilities are unbiased to within +0.002. Chains
-  sampled from the prior alone, with a sampled inclusion probability and many
-  variables, can fall outside the approximation's validated range; the trust
-  gauge flags affected chains.
+  mixed models. It combines the edge prior and the precision prior as
+  `p(Gamma) p(K | Gamma)`, with `p(K | Gamma)` divided by its normalizing
+  constant, so the prior on graphs is exactly the edge prior. A move that adds
+  or removes an edge needs the ratio of the normalizing constants of the two
+  graphs, which is approximated. It requires `edge_selection = TRUE` and a
+  `normal_prior()` or `cauchy_prior()` interaction prior. On mixed models only
+  the edges between two continuous variables are affected, and at least two
+  continuous variables are required. The same specification is available in
+  `sample_ggm_prior(spec = "hierarchical")`.
 
-* The argument is accepted where the choice between the two specifications is
-  vacuous rather than erroring. The specifications differ only in how
-  `p(K | Gamma)` is normalized across graphs, so they differ only where the
-  sampler moves between graphs. With `edge_selection = FALSE` the graph is fixed
-  and the two coincide exactly; the argument is accepted silently, and the
-  correction surface and the trust gauge are skipped rather than built and left
-  unused. With no continuous precision block — an ordinal model, or mixed data
-  with fewer than two continuous variables — there is no `K` for the argument to
-  refer to; the fit is accepted, and a message reports this when the argument
-  was named and `verbose = TRUE`. Inheriting the default is silent: since
-  `"hierarchical"` is the default, the value reaches every fit, and the
-  message reports a user's choice rather than a default nobody made. Both
-  cases run the joint path, which applies no correction
-  on exactly these configurations either, so the posterior is identical to a
-  `"joint"` fit from the same seed. A `beta_prime_prior()` interaction slab is
-  still rejected where the choice is meaningful — a continuous precision block
-  under edge selection — and is tolerated where the argument has no referent.
+* `precision_graph_prior` is accepted where the two specifications give the
+  same model. With `edge_selection = FALSE` the graph is fixed and the argument
+  is accepted without a message. With no continuous precision block (an
+  ordinal model, or mixed data with fewer than two continuous variables) a
+  message says so when the argument was named and `verbose = TRUE`. In both
+  cases the approximation is not built, and the fit is the same as a `"joint"`
+  fit from the same seed.
 
-* The per-edge normalizer ratio is corrected by a theta-independent
-  absolute-moment surface. The surface predicts the per-component first and
-  second spectral moments for both mediating-block families (common-neighbour
-  clusters and bipartite bridges), and is deployed by decomposing each block
-  into disjoint components. Its constants are built at unit slab scale, where
-  the normalizer ratio is invariant to the slab scale, so results do not depend
-  on the user's scale choice, and a `cauchy_prior()` slab gets its own constants
-  rather than reusing the Normal ones. Validated against a per-component gold
-  reference across a graph-density sweep: about 0.003 nats to gold, against
-  about 0.036 for the additive kernel it replaces, up to about 1000x tighter in
-  the dense regime. The surface deploys at every standardized rate `eta`, with
-  gold gates recorded at `eta = 1` and `eta = 2`.
+* The approximation was compared with an MCMC reference for `gamma_prior()`
+  shapes from 0.5 to 10. Above shape 10 every edge gets the ratio of an edge
+  whose two variables have no other edges. The effect of the other edges on the
+  ratio was computed by MCMC for a standardized rate `eta` of up to 2.
+  Below shape 0.5, or when building the approximation fails, a simpler
+  approximation is used. For an edge whose two variables have many neighbours
+  in common it can fail, and that edge decision is then made without the
+  ratio. A fit prints a note in each of these cases, and a shape above 20
+  gives a warning.
 
-* Where the surface deploys, and what serves the cells it does not:
+* The approximation is built for components of up to 80 variables and is
+  extended beyond that.
 
-  - `gamma_prior()` diagonal shapes from 0.5 to 10 are served by the surface. It
-    is scored against a block-Gibbs reference at shapes 0.5, 1, 2, 3 and 5 —
-    every interior cell inside the 0.003-nat envelope, against 0.016 to 0.40
-    nats for the additive kernel — and the interior of that range is
-    interpolated, not measured. Anchors at a non-unit shape are run at a raised
-    sweep budget, resolved by matching the measured anchor spread to the shape-1
-    reference.
-  - Above shape 10 the mediating correction is switched off and every edge is
-    served the isolated-edge normalizer ratio, which is exact for an edge with
-    no mediating structure, so the entire error of the route is the mediation it
-    drops: at most 0.00028 nats over the scored band at shape 10 and 0.00022 at
-    shape 12 (the largest value measured above 10, including a 100-variable
-    block), against the 0.003-nat envelope the surface's own accuracy is stated
-    in. The decay above shape 10 is not pointwise monotone, so the claim rests
-    on the measured band maximum. The bound was measured at standardized rates
-    (`eta`) of 1 and 2; past 2 the same route deploys and a note says plainly
-    that the bound does not cover the cell.
-  - Below shape 0.5, or when a surface build fails inside the scored range, the
-    additive fallback kernel serves. That kernel returns exactly zero on
-    common-neighbour mediating blocks above a size the cell fixes, discarding
-    the whole normalizer ratio rather than approximating it coarsely: the
-    common-neighbour edge constant is a difference (the clique-of-two moment net
-    of its two endpoint nodes) and is negative in most cells, while the edge
-    count grows as the square of the block size against a linear node count, so
-    the moment sum crosses zero at a size the density and the cell set. This is
-    a property of the kernel, not of the diagonal shape — it occurs at the
-    exponential shape too, at a common-neighbour block of 28 variables at a
-    standardized rate of 2. Bipartite blocks are unaffected. Measured at the
-    default `delta` across 6 to 120 variables, the boundary runs from about 12
-    to 32 common-neighbour variables; the collapse is out of reach below roughly
-    16 variables and becomes reachable from about 20 to 30 upward. A fit on
-    which it happens says so, driven by the counters below, and reports the
-    largest common-neighbour block involved. `?summarize_zratio_gauge`
-    documents the mechanism and the measurement.
+* The approximation is built once per prior setting and cached in the session
+  and on disk, following `options(bgms.correction_table_cache)`, so later fits
+  with the same setting reuse it. A first build uses the fit's `cores`, or
+  `options(bgms.zratio_surface_cores)`, and prints a message when it starts and
+  when it ends. It is the pause before the chains start on a first fit.
 
-* The anchored size range reaches 80 variables, so the reachable mediating block
-  of an ordinary large fit sits inside it rather than in the extension zone; an
-  anchor tier is placed at the size cap itself whenever the surviving top tier
-  is more than two sizes below it. Past the anchored range the surface continues
-  along its own boundary slope in log-size rather than freezing at the range's
-  edge. Scored against a block-Gibbs reference on single-component blocks of 90
-  to 150 variables against an 80-variable anchored range, the extension holds a
-  median of 0.0006 nats and at most 0.0011 for common-neighbour blocks, and a
-  median of 0.0043 and at most 0.0060 for bipartite ones, where freezing reaches
-  0.060 and 0.095 and the additive fallback reaches 0.21 and 0.31. Inside the
-  anchored range the surface is at 0.003 or better, so the extension is bounded
-  and much better than the alternatives rather than validated to the in-range
-  envelope, and the bipartite bound in particular sits about twice outside it.
-  The absolute moments grow with component size, so a fitted slope pointing
-  downward at the range edge is a fit pathology; it is floored at zero and
-  counted in the per-chain `n_slope_floor` diagnostic.
+* After sampling, each chain runs a few extra sweeps of edge moves in which
+  the acceptance probability computed with the approximation is compared with
+  the one computed with a Monte Carlo estimate of the ratio. Two statistics per
+  chain are returned in `fit$zratio_diag` (and in `$zratio_diagnostics` on
+  `sample_ggm_prior()` output). `flip_rate` is the estimated fraction of edge
+  decisions that would come out differently, and a chain is flagged above 1%.
+  `harm_pred` is the predicted shift of the mean posterior inclusion
+  probability, and a chain is flagged above 0.02; it is computed for Bernoulli
+  and Beta-Bernoulli edge priors. Only flagged chains are printed.
+  `options(bgms.zratio_gauge_sweeps = 0L)` turns the extra sweeps off, and
+  `sample_ggm_prior()` has its own `zratio_diagnostics` argument. See
+  `summarize_zratio_gauge()` and `vignette("diagnostics")`.
 
-* The certified range of the tabulated constants is [0.5, 20]; the fixed
-  quadrature grids were scored at shapes 2, 10, 12, 15 and 20 at standardized
-  rates 1 and 2 against references sharing no quadrature with them, worst
-  deviation 8.6e-08 against a 1e-07 to 1e-06 working tolerance. A shape above
-  20 warns.
+* For a flagged chain the printed advice is to raise
+  `options(bgms.zratio_gauge_sweeps)` and refit, to see whether the flag is
+  Monte Carlo error, and then mentions `precision_graph_prior = "joint"`, which
+  is a different model.
 
-* The surface build is cached (session and disk, keyed on the fit cell and size
-  cap, following `options(bgms.correction_table_cache)`), so repeated fits of
-  the same configuration reuse it. A first build uses the fit's own `cores` (the
-  chains have not launched yet; the result is identical for any core count) and
-  can be overridden with `options(bgms.zratio_surface_cores)`; on Windows a
-  socket cluster stands in for forking on large builds. It announces itself when
-  it runs, reporting the size cap and the number of cores it uses, and reports
-  the elapsed time when it finishes — this accounts for the pause before the
-  chains start on a first hierarchical fit. A cache hit is silent, and the
-  announcement follows the advisory `bgms.verbose` flag. The build costs about
-  24 s serial and 7 s on four cores at the full 80-variable range at the
-  exponential shape (43 to 47 s serial at a non-unit shape); a fit on fewer
-  variables sizes the build to its own variable count.
-
-* A trust gauge runs by default on the deployed hierarchical path — which is
-  to say on a default continuous or mixed fit with edge selection — with
-  `options(bgms.zratio_gauge_sweeps = 0L)` as the off switch;
-  `sample_ggm_prior()` keeps its own `zratio_diagnostics` argument. While the
-  sampler runs, the gauge redoes a subset of each chain's edge add/remove
-  decisions with the exact calculation and records `flip_rate`, the fraction of
-  decisions that would have come out differently; a chain whose flip rate
-  exceeds 1% is flagged. A second channel, `harm_pred`, projects the measured
-  approximation error onto the inclusion-probability scale using the chain's own
-  edge sensitivities and the edge-prior feedback amplification, and flags when
-  the projected distortion exceeds 0.02 — this catches a consistent error that
-  shifts the recovered network without changing individual edge decisions, which
-  `flip_rate` cannot see at chains whose decisions are far from their
-  accept/reject boundaries. It is computed for Bernoulli and Beta-Bernoulli edge
-  priors. The gauge is silent when clean and prints only flagged chains; the
-  per-chain summary is attached as `fit$zratio_diag` (and as
-  `$zratio_diagnostics` on `sample_ggm_prior()` output). Its cost is fixed per
-  chain rather than proportional to `iter`: two assessment sweeps audit a capped
-  number of edge moves, which is nothing on a sparse posterior and about 5-10
-  seconds per chain on a dense posterior at 100-200 variables. That is
-  negligible against a production-length fit and noticeable on a short
-  exploratory one, which is what the off switch is for. See
-  `summarize_zratio_gauge()` and the diagnostics vignette, which documents the
-  audit as a sample: it resolves coherent error, which is what `harm_pred`
-  projects and what shifts a recovered network, and does not resolve rare
-  edge-specific failures.
-
-* The advice printed for a flagged chain is a ladder. It reports the measured
-  error share, the mediating-block sizes the audit covered (`block_lo`,
-  `block_hi`) and how many of the chain's non-trivial moves were audited; then
-  advises raising `options(bgms.zratio_gauge_sweeps)` and refitting to resolve
-  whether the signal is real; and only then mentions
-  `precision_graph_prior = "joint"`, stating that it targets a different model,
-  whose graph marginal is the edge prior reweighted by the per-graph normalizer
-  rather than the edge prior itself. The gauge never switches specification on
-  its own.
-
-* Per-chain diagnostics in `fit$zratio_diag` carry `flip_rate`, `amplification`,
-  `harm_pred`, `harm_flag`, the `se_mcse`/`se_se` uncertainty of the error
-  estimate, the audited block sizes (`block_lo`, `block_hi`), the retained-sweep
-  extrapolation counters (`n_pred_retained`, `n_extrap_retained`,
-  `max_extrap_size_retained`), `n_slope_floor`, `n_isolated` (edge evaluations
-  taking the isolated-edge route above shape 10) and `n_collapsed` /
-  `max_collapse_size` (the additive kernel's zero-collapse, counted at the
-  moment-sign condition itself and excluding trust-gauge sweeps). Post-fit notes
-  are driven by those counters, so they report what the chains did rather than
-  what the specification intended, and they reach a fit run with
-  `verbose = FALSE`. The extrapolation notice separates warmup from retained
-  sweeps — the sampler initializes from a complete graph, which puts every
-  mediating block at roughly the number of variables for the first sweeps — and
-  says plainly when no retained sweep extrapolated at all; trust-gauge sweeps
-  run after sampling and enter neither tally.
+* `fit$zratio_diag` also holds per-chain counters, among them `n_isolated`
+  (edge decisions above shape 10), `n_collapsed` and `max_collapse_size` (edge
+  decisions made without the ratio below shape 0.5), and `n_extrap_retained`
+  and `max_extrap_size_retained` (edge decisions after warmup that involved
+  more variables than the approximation was built for). The notes printed
+  after a fit are based on these counters, separate warmup from the sweeps
+  after it, and are printed also with `verbose = FALSE`.
 
 ## Other changes
 
