@@ -12,14 +12,14 @@
 # build_output_bgm()  --- GGM, OMRF and mixed MRF
 # ==============================================================================
 #
-# The model type decides which columns of the sample matrix hold the main
-# effects, the pairwise effects and the indicators, how the parameters are
-# named, and the shape of the posterior means. The rest is the same for the
-# three models.
+# The three models differ in which columns of the sample matrix hold the main
+# effects, the pairwise effects and the indicators, in the parameter names,
+# and in the shape of the posterior means. The rest is the same.
 #
-# Mixed MRF: the continuous precision diagonal is stored with the main effects
-# and reported in posterior_mean_residual_variance; the diagonal of the
-# pairwise matrix is zero.
+# For the mixed MRF, the draws of the diagonal of the continuous block are
+# kept with the main effects, and posterior_mean_residual_variance holds the
+# residual variances computed from them. The diagonal of
+# posterior_mean_pairwise is zero.
 # ==============================================================================
 build_output_bgm = function(spec, raw) {
   d = spec$data
@@ -36,8 +36,8 @@ build_output_bgm = function(spec, raw) {
   edge_selection = pr$edge_selection
   edge_prior = pr$edge_prior
 
-  # Mixed MRF only. The sampler orders the variables as discrete first, then
-  # continuous; disc_idx and cont_idx give their columns in the data.
+  # For the mixed MRF. The sampler orders the variables as discrete first, then
+  # continuous. disc_idx and cont_idx give their columns in the data.
   p = d$num_discrete
   q = d$num_continuous
   disc_names = d$data_columnnames_discrete
@@ -52,9 +52,9 @@ build_output_bgm = function(spec, raw) {
     data_columnnames
   }
 
-  # Keep the raw chains for the Z-ratio trust gauge: it needs the untouched
-  # indicator layout and the per-chain zratio block, both dropped by the
-  # normalization below.
+  # The Z-ratio trust gauge reads the raw chains. It needs the indicator
+  # layout of the sampler and the per-chain zratio block, and the
+  # normalization below drops both.
   zratio_chains = if(isTRUE(pr$zratio_active)) {
     raw
   } else {
@@ -63,8 +63,8 @@ build_output_bgm = function(spec, raw) {
 
   # --- Columns of the sample matrix -------------------------------------------
   # The sampler stores a precision matrix as its upper triangle, row by row and
-  # with the diagonal. lower.tri() visits the lower triangle column by column,
-  # which is the same order.
+  # with the diagonal. The lower triangle taken column by column has its
+  # diagonal entries at the same positions.
   num_precision = switch(model_type,
     ggm = num_variables,
     omrf = 0L,
@@ -77,8 +77,8 @@ build_output_bgm = function(spec, raw) {
 
   # indicator_idx = TRUE keeps every indicator column.
   if(model_type == "ggm") {
-    # The precision diagonal counts as main effects, and the indicators cover
-    # the whole triangle.
+    # The diagonal is stored with the main effects. The sampler returns an
+    # indicator for every entry of the triangle, the diagonal included.
     main_idx = precision_diag
     pairwise_idx = precision_offdiag
     indicator_idx = precision_offdiag
@@ -109,9 +109,9 @@ build_output_bgm = function(spec, raw) {
   }
 
   # --- Normalize raw output per chain -----------------------------------------
-  # The sampler returns a samples matrix of parameters by iterations. The MCMC
-  # summary functions expect iterations by parameters, split into main and
-  # pairwise.
+  # The sampler returns one matrix of parameters by iterations. The MCMC
+  # summary functions take matrices of iterations by parameters, one for the
+  # main effects and one for the pairwise effects.
   raw = lapply(raw, function(chain) {
     samples = t(chain$samples)
     res = list(
@@ -172,10 +172,9 @@ build_output_bgm = function(spec, raw) {
     )
   }
 
-  # --- Lazy MCMC diagnostics cache --------------------------------------------
-  # Store normalized raw chains and metadata so that ensure_summaries() can
-  # compute ESS/Rhat/MCSE on first demand. Posterior_summary_* fields start
-  # as NULL and are populated lazily.
+  # --- Cache for the MCMC summaries -------------------------------------------
+  # ensure_summaries() computes ESS, R-hat and MCSE from this cache the first
+  # time a posterior_summary_* field is read.
   cache = new.env(parent = emptyenv())
   cache$raw = raw
   cache$edge_selection = edge_selection
@@ -186,12 +185,12 @@ build_output_bgm = function(spec, raw) {
   cache$summaries_computed = FALSE
   if(model_type == "mixed_mrf") {
     # main_samples holds the thresholds and continuous means, then the
-    # precision diagonal.
+    # diagonal of the continuous block.
     cache$n_main = num_thresholds + q
     cache$n_quad = q
   }
 
-  # --- Compute posterior means from raw samples (cheap) -----------------------
+  # --- Posterior means of the draws -------------------------------------------
   pooled_main = do.call(rbind, lapply(raw, function(ch) ch$main_samples))
   pooled_pair = do.call(rbind, lapply(raw, function(ch) ch$pairwise_samples))
   main_means = colMeans(pooled_main)
@@ -199,7 +198,7 @@ build_output_bgm = function(spec, raw) {
 
   results = list()
 
-  # --- Edge selection summaries (deferred) ------------------------------------
+  # --- Block allocations and inclusion parameter ------------------------------
   has_sbm = FALSE
   if(edge_selection) {
     has_sbm = identical(edge_prior, "Stochastic-Block") &&
@@ -220,9 +219,9 @@ build_output_bgm = function(spec, raw) {
     }
   }
 
-  # Per-chain final NUTS step size (NA for non-NUTS runs) and diagonal metric
-  # (absent for non-NUTS runs), retained on the fit so a refit can warm-start
-  # them. Not user-facing.
+  # The final NUTS step size and diagonal metric of each chain, kept on the fit
+  # for a refit to start from. A run with another sampler has a missing step
+  # size and no metric. These fields are not documented for users.
   results$refit_step_sizes = vapply(
     raw, function(ch) if(is.null(ch$step_size)) NA_real_ else ch$step_size,
     numeric(1)
@@ -234,8 +233,9 @@ build_output_bgm = function(spec, raw) {
   # --- Posterior means: main effects, associations, residual variance ---------
   if(model_type == "ggm") {
     # The sampler stores the precision matrix. An association is -1/2 times
-    # its off-diagonal entry, and a residual variance is 1 / its diagonal
-    # entry, averaged per sample to avoid Jensen's inequality bias.
+    # its off-diagonal entry. The posterior mean of a residual variance is the
+    # mean of 1 / diagonal over the draws, which is not 1 / the mean diagonal
+    # (Jensen's inequality).
     results$posterior_mean_pairwise =
       -0.5 * fill_symmetric(pair_means, data_columnnames)
     results$posterior_mean_residual_variance = colMeans(1 / pooled_main)
@@ -258,9 +258,9 @@ build_output_bgm = function(spec, raw) {
     results$posterior_mean_pairwise = fill_mixed_symmetric(
       pair_means, p, q, disc_idx, cont_idx, dn
     )
-    # The sampler stores the negative association diagonal; residual variance
-    # = -1 / (2 * diagonal), averaged per sample to avoid Jensen's inequality
-    # bias.
+    # With d a stored diagonal entry of the continuous block, the residual
+    # variance is -1 / (2 * d). Its posterior mean is the mean over the draws,
+    # as for the GGM.
     pooled_quad = pooled_main[, num_thresholds + q + seq_len(q), drop = FALSE]
     rv = colMeans(-1 / (2 * pooled_quad))
     names(rv) = cont_names
@@ -269,10 +269,10 @@ build_output_bgm = function(spec, raw) {
 
   # --- Posterior mean: indicator + SBM ----------------------------------------
   if(edge_selection) {
-    # Report the Rao-Blackwellized inclusion probability as the canonical
-    # estimate, matching posterior_summary_indicator and the default of
-    # extract_posterior_inclusion_probabilities(); fall back to the raw
-    # indicator average for fits without RB draws.
+    # posterior_mean_indicator is the mean of the Rao-Blackwellized inclusion
+    # probabilities, as in posterior_summary_indicator and the default of
+    # extract_posterior_inclusion_probabilities(). Chains without those draws
+    # give the mean of the indicators.
     if(!is.null(raw[[1]][["rb_inclusion_samples"]])) {
       pooled_ind = do.call(rbind, lapply(raw, function(ch) ch$rb_inclusion_samples))
     } else {
@@ -295,14 +295,12 @@ build_output_bgm = function(spec, raw) {
 
   # --- arguments + class ------------------------------------------------------
   results$arguments = build_arguments(spec)
-  # Report the number of chains actually kept; failed chains are dropped
-  # upstream, so raw holds only the survivors.
+  # raw holds only the chains that did not fail.
   results$arguments$num_chains = length(raw)
   class(results) = "bgms"
 
   # --- raw_samples ------------------------------------------------------------
-  # Allocation samples are per node (one column per variable), so they carry
-  # node names, not edge names.
+  # Allocations have one column per variable and are named after the variables.
   results$raw_samples = build_raw_samples_list(
     raw, edge_selection, has_sbm,
     parameter_names = list(
@@ -317,10 +315,10 @@ build_output_bgm = function(spec, raw) {
     )
   )
 
-  # --- Attach lazy cache for deferred diagnostics -----------------------------
-  # NULL placeholders ensure names(fit) lists these fields for easybgm compat.
-  # The $.bgms method routes actual access through the cache.
-  # Use list(NULL) because results$x = NULL removes the element in R.
+  # --- Summary fields and cache -----------------------------------------------
+  # The summary fields are NULL here and present in names(fit), for easybgm.
+  # `$.bgms` takes their values from the cache. results$x = NULL would remove
+  # the element; results["x"] = list(NULL) keeps it.
   results["posterior_summary_main"] = list(NULL)
   results["posterior_summary_pairwise"] = list(NULL)
   if(edge_selection) {
@@ -336,23 +334,22 @@ build_output_bgm = function(spec, raw) {
   )
 
   # --- Z-ratio trust gauge (hierarchical graph-prior spec) ----------------------
-  # Only when the in-chain gauge actually ran; it is on by default but can be
-  # switched off (options(bgms.zratio_gauge_sweeps = 0)), so guard against
-  # empty output.
+  # The gauge is on by default. options(bgms.zratio_gauge_sweeps = 0) switches
+  # it off, and the chains then carry no gauge output.
   if(!is.null(zratio_chains) && zratio_gauge_present(zratio_chains)) {
-    # Harm channel inputs: per-chain edge-inclusion probabilities from the
-    # normalized chains and the edge-prior identity from the spec.
+    # The harm channel takes the per-chain edge-inclusion probabilities from
+    # the normalized chains and the edge prior from the spec.
     harm_inputs = NULL
     if(edge_selection) {
       pip = lapply(raw, function(ch) {
         if(is.null(ch$indicator_samples)) NULL else colMeans(ch$indicator_samples)
       })
       harm_inputs = if(model_type == "mixed_mrf") {
-        # The Z-ratio enters the continuous-continuous edge moves only, so the
-        # gauge audits the continuous pairs, which follow the discrete pairs in
-        # the indicator order. A Beta-Bernoulli inclusion parameter is drawn
-        # from every edge of the mixed graph, so the feedback pool is the full
-        # vector.
+        # The Z-ratio enters only the moves of edges between continuous
+        # variables, and the gauge audits those pairs. They follow the discrete
+        # pairs in the indicator order. pool_pip holds the full vector, because
+        # a Beta-Bernoulli inclusion parameter is drawn from every edge of the
+        # mixed graph.
         continuous_pairs = p * (p - 1) / 2 + seq_len(q * (q - 1) / 2)
         zratio_harm_inputs(
           lapply(pip, function(x) if(is.null(x)) NULL else x[continuous_pairs]),
@@ -373,10 +370,9 @@ build_output_bgm = function(spec, raw) {
     )
   }
 
-  # Routing and extrapolation notices: independent of the gauge (which can be
-  # switched off), so a fit that left the surface's validated range -- in shape
-  # or in block size -- is never silent. Both read the per-chain counters, so
-  # they report what the chains did rather than what the spec intended.
+  # A fit that left the validated range of the surface, in shape or in block
+  # size, gets a notice also when the gauge is switched off. The three notices
+  # read the per-chain counters, which record what the chains did.
   if(!is.null(zratio_chains) && isTRUE(getOption("bgms.verbose", TRUE))) {
     zratio_isolated_route_notice(
       zratio_chains,
@@ -386,8 +382,8 @@ build_output_bgm = function(spec, raw) {
     zratio_extrapolation_notice(zratio_chains)
   }
 
-  # Single vignette pointer covering both diagnostic blocks: print once if
-  # either the NUTS diagnostics or the trust gauge reported issues.
+  # One pointer to the vignette, printed when the NUTS diagnostics or the
+  # trust gauge reported issues.
   if(isTRUE(getOption("bgms.verbose", TRUE)) &&
     (isTRUE(results$nuts_diag$has_issues) ||
       isTRUE(results$zratio_diag$flagged))) {
@@ -422,7 +418,7 @@ build_output_compare = function(spec, raw) {
   difference_prior = p$difference_prior
   contrasts = seq_len(num_groups - 1L)
 
-  # Normalize SBM allocation samples (variables x iter -> iter x variables).
+  # Transpose the SBM allocation samples to iterations by variables.
   raw = lapply(raw, function(chain) {
     if(!is.null(chain$allocation_samples)) {
       chain$allocations = t(chain$allocation_samples)
@@ -464,7 +460,7 @@ build_output_compare = function(spec, raw) {
     indicators = names_indicators
   )
 
-  # --- Lazy MCMC diagnostics cache --------------------------------------------
+  # --- Cache for the MCMC summaries -------------------------------------------
   cache = new.env(parent = emptyenv())
   cache$raw = raw
   cache$difference_selection = difference_selection
@@ -476,7 +472,7 @@ build_output_compare = function(spec, raw) {
   cache$model_type = "compare"
   cache$summaries_computed = FALSE
 
-  # --- Posterior means from raw samples (cheap) -------------------------------
+  # --- Posterior means of the draws -------------------------------------------
   # The baseline parameters come first in main_samples and pairwise_samples,
   # followed by one block of the same length per contrast.
   num_main = pc$main_effect_indices[nrow(pc$main_effect_indices), 2] + 1
@@ -547,11 +543,11 @@ build_output_compare = function(spec, raw) {
 
   # --- arguments + class ------------------------------------------------------
   results$arguments = build_arguments(spec)
-  # Report the number of chains actually kept; failed chains are dropped
-  # upstream, so raw holds only the survivors.
+  # raw holds only the chains that did not fail.
   results$arguments$num_chains = length(raw)
-  # NULL placeholders ensure names(fit) lists these fields for easybgm compat.
-  # Use list(NULL) because results$x = NULL removes the element in R.
+  # The summary fields are NULL here and present in names(fit), for easybgm.
+  # results$x = NULL would remove the element; results["x"] = list(NULL) keeps
+  # it.
   results["posterior_summary_main_baseline"] = list(NULL)
   results["posterior_summary_pairwise_baseline"] = list(NULL)
   results["posterior_summary_main_differences"] = list(NULL)
@@ -583,8 +579,9 @@ build_output_compare = function(spec, raw) {
 # build_arguments()
 # ==============================================================================
 #
-# Makes the $arguments list of a fit from its spec: the settings the fit was
-# made with, which the extractors, print, summary, predict and simulate read.
+# Makes the $arguments list of a fit from its spec. The list holds the settings
+# the fit was made with. The extractors, print, summary, predict and simulate
+# read it.
 # ==============================================================================
 build_arguments = function(spec) {
   stopifnot(inherits(spec, "bgm_spec"))
@@ -694,9 +691,9 @@ build_arguments = function(spec) {
       projection                         = spec$data$projection,
       num_categories                     = spec$data$num_categories,
       category_levels                    = spec$data$category_levels,
-      # Per-group counts on the final category codes: which group-by-category
-      # cells are empty, and therefore which main-effect differences rest on the
-      # prior rather than on data. See collapse_categories_across_groups().
+      # Counts per group and final category. A count of zero marks a
+      # main-effect difference that rests on the prior and not on data. See
+      # collapse_categories_across_groups().
       category_support                   = spec$data$category_support,
       blume_capel_shift                  = spec$data$blume_capel_shift,
       is_ordinal_variable                = spec$variables$is_ordinal,
@@ -716,7 +713,7 @@ build_arguments = function(spec) {
 # variables: "V (c)" for each category c of an ordinal variable, and
 # "V (linear)" and "V (quadratic)" for a Blume-Capel variable.
 #
-# The categories of an ordinal variable are recoded to 0..K, and a name shows
+# The categories of an ordinal variable are recoded to 0..K. A name contains
 # the user's original category value when category_levels holds a recode map
 # for the variable. A map has one of two forms:
 #
@@ -728,7 +725,7 @@ build_arguments = function(spec) {
 #     as in "4/5".
 #
 # Without a usable map (NULL, or an unnamed vector of another length) the
-# name shows the recoded category 1..K.
+# name contains the recoded category 1..K.
 #
 # @param category_levels  Optional list with one recode map per variable.
 # @param prefix           Text placed before the label inside the brackets.
@@ -820,19 +817,13 @@ fill_symmetric = function(values, variable_names) {
 # ------------------------------------------------------------------
 # fill_mixed_symmetric
 # ------------------------------------------------------------------
-# Fills a symmetric (p+q)x(p+q) matrix from a flat vector of edge
-# values stored in discrete-discrete / continuous-continuous / cross
-# block order. Used for both pairwise means and indicator means in
-# the mixed MRF output builder.
+# Symmetric matrix of the p discrete and q continuous variables of a mixed
+# MRF, in the column order of the data, from one value per pair of variables.
+# The values come in the order of the sampler: discrete pairs, continuous
+# pairs, discrete-continuous pairs.
 #
-# @param values     Flat numeric vector of edge values.
-# @param p          Number of discrete variables.
-# @param q          Number of continuous variables.
-# @param disc_idx   Integer vector mapping discrete 1:p to original columns.
-# @param cont_idx   Integer vector mapping continuous 1:q to original columns.
-# @param dimnames   List of row/colnames for the result matrix.
-#
-# Returns: Symmetric matrix with values placed in original-column order.
+# @param disc_idx   Columns of the discrete variables in the data.
+# @param cont_idx   Columns of the continuous variables in the data.
 # ------------------------------------------------------------------
 fill_mixed_symmetric = function(values, p, q, disc_idx, cont_idx, dimnames) {
   n = length(dimnames[[1]])
@@ -925,21 +916,9 @@ build_raw_samples_list = function(raw, selection, has_sbm, parameter_names) {
 # ------------------------------------------------------------------
 # attach_sampler_diagnostics
 # ------------------------------------------------------------------
-# Attach the sampler-specific diagnostics block to a results list:
-# NUTS diagnostics under "nuts", adaptive-Metropolis diagnostics under
-# "adaptive-metropolis", nothing otherwise. The two output builders
-# differ only in the parameter-name vectors they pass to the AM
-# summary, so those are arguments.
-#
-# @param results        Results list under construction.
-# @param raw            Normalized per-chain list.
-# @param update_method  Sampler name from spec$sampler$update_method.
-# @param nuts_max_depth  Max tree depth (for the NUTS summary).
-# @param names_main     Main-effect parameter names (for the AM summary).
-# @param names_pairwise Pairwise parameter names (for the AM summary).
-# @param target_accept  Target acceptance (for the AM summary).
-#
-# Returns: `results`, with $nuts_diag or $am_diag attached as applicable.
+# Adds nuts_diag to the results list when the sampler was NUTS, and am_diag
+# when it was adaptive Metropolis. Other samplers add nothing. The names and
+# target_accept go to the adaptive-Metropolis summary.
 # ------------------------------------------------------------------
 attach_sampler_diagnostics = function(results, raw, update_method,
                                       nuts_max_depth, names_main,
@@ -964,20 +943,17 @@ attach_sampler_diagnostics = function(results, raw, update_method,
 # ------------------------------------------------------------------
 # needs_easybgm_s3_compat
 # ------------------------------------------------------------------
-# Returns TRUE when easybgm is loaded at a version that overwrites
-# class(fit), which an S7 object does not survive: the assignment
-# silently strips the S7_object class, and because the base type is
-# not a list every later `$` access on the object fails. In that
-# case the builder returns a plain S3 list instead of converting to
-# S7.
+# TRUE, with a warning, when the loaded easybgm is older than 0.5.0. Such a
+# version assigns class(fit). On an S7 object that strips the S7_object
+# class, and because the base type is not a list, every later `$` on the
+# object fails. The builders return a plain S3 list in that case.
 #
-# The gate runs when a fit is BUILT, not when it is read. A fit
-# constructed before easybgm was loaded is therefore S7, and old
-# easybgm versions fail loudly on it (review F-025-1) -- hence the
-# documented advice to load easybgm before fitting.
+# The check runs when a fit is built, not when it is read. A fit built before
+# easybgm was loaded is an S7 object, and an old easybgm fails on it. NEWS.md
+# advises loading easybgm before fitting.
 #
-# easybgm >= 0.5.0 uses extractor functions and no longer overwrites
-# class(fit), so it is S7-compatible.
+# easybgm from 0.5.0 on uses the extractor functions and does not assign
+# class(fit).
 # ------------------------------------------------------------------
 needs_easybgm_s3_compat = function() {
   if(!"easybgm" %in% loadedNamespaces()) {
