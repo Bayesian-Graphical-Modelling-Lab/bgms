@@ -262,9 +262,9 @@ which is what the off switch is for.
 Requires a \code{normal_prior()} or \code{cauchy_prior()} interaction
 prior; a \code{beta_prime_prior()} slab is rejected. On mixed data the
 normalizer lives on the continuous block \eqn{K_{yy}}, so the
-Z-ratio enters the continuous-continuous edge moves only, with the
-mediating-block counts read off the continuous subgraph; discrete
-and cross edges are unchanged.}
+ratio of normalizing constants enters the continuous-continuous edge
+moves only, with the mediating-block counts read off the continuous
+subgraph; discrete and cross edges are unchanged.}
 }
 Default: \code{"hierarchical"}, so a continuous fit targets the nominal
 edge prior out of the box and pays for the approximation and its trust

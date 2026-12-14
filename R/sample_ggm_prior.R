@@ -21,11 +21,12 @@
 #'     specification, not hierarchical). Useful for simulation-based
 #'     calibration of \code{\link{bgm}}'s default sampler.
 #'   \item \code{"hierarchical"}: sample \eqn{(K, \Gamma)} from the
-#'     hierarchical specification \eqn{p(\Gamma) \, p(K \mid \Gamma)} with
-#'     \eqn{p(K \mid \Gamma)} normalized per graph, so the marginal on
-#'     \eqn{\Gamma} is exactly the edge prior \eqn{\pi(\Gamma)}. The
-#'     per-graph normalizer ratio in each between-edge move is evaluated
-#'     by the deterministic local Z-ratio approximation. Requires
+#'     hierarchical specification \eqn{p(\Gamma) \, p(K \mid \Gamma)}, in
+#'     which \eqn{p(K \mid \Gamma)} is divided by its normalizing constant
+#'     \eqn{Z(\Gamma)}, so the marginal on \eqn{\Gamma} is exactly the edge
+#'     prior \eqn{\pi(\Gamma)}. A move that adds or removes an edge needs
+#'     the ratio of the normalizing constants of the two graphs, which is
+#'     computed with a deterministic approximation. Requires
 #'     \code{normal_prior()} or \code{cauchy_prior()} interactions.
 #' }
 #'
@@ -81,8 +82,9 @@
 #' @param spec One of \code{"conditional"} (default, sample
 #'   \eqn{K \mid \Gamma} at fixed \eqn{\Gamma}), \code{"joint"} (sample
 #'   \eqn{(K, \Gamma)} jointly from the un-normalised joint prior), or
-#'   \code{"hierarchical"} (sample \eqn{(K, \Gamma)} from the per-graph
-#'   normalized specification via the Z-ratio approximation).
+#'   \code{"hierarchical"} (sample \eqn{(K, \Gamma)} from
+#'   \eqn{p(\Gamma) \, p(K \mid \Gamma)}, using an approximation of the
+#'   ratio of normalizing constants).
 #' @param edge_inclusion_prob Probability in \eqn{(0, 1)} for the Bernoulli
 #'   edge prior the chain falls back to when \code{edge_prior} is
 #'   \code{NULL}. Default \code{0.5}. Read only when \code{spec = "joint"}
@@ -107,10 +109,10 @@
 #'   only when \code{spec = "joint"} \emph{and} the edge prior is a
 #'   hierarchical one (\code{beta_bernoulli_prior()}, \code{sbm_prior()});
 #'   it is ignored for \code{spec = "conditional"} (the graph is fixed), for
-#'   \code{spec = "hierarchical"} (the per-edge Z-ratio carries the
-#'   normalizer instead, and the hyperparameter updates stay clean
-#'   conjugate), and for a Bernoulli edge prior (no hyperparameters to
-#'   correct).
+#'   \code{spec = "hierarchical"} (the moves that add or remove an edge
+#'   include the ratio of normalizing constants, so the standard conjugate
+#'   updates of the hyperparameters need no correction), and for a Bernoulli
+#'   edge prior (no hyperparameters to correct).
 #' @param zratio_diagnostics Logical (default \code{TRUE}). Only for
 #'   \code{spec = "hierarchical"}: run the trust gauge
 #'   (\code{\link{summarize_zratio_gauge}}) on the returned chain and attach
