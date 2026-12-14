@@ -286,6 +286,18 @@ released from this line yet.
   `bgms.prior_normalizing_ratio_cores`. The old names still work and are
   deprecated.
 
+* The fields of the result of `summarize_prior_normalizing_ratio_accuracy()`
+  have new names. `flip_rate` is now
+  `fraction_decisions_changed`, `harm_pred` is now
+  `inclusion_probability_change`, and the other columns of `per_chain` and the
+  two thresholds are renamed as well;
+  `?summarize_prior_normalizing_ratio_accuracy` lists them. The arguments
+  `threshold`, `harm_inputs` and `harm_threshold` are now
+  `decisions_changed_threshold`, `inclusion_probability_inputs` and
+  `inclusion_probability_change_threshold`. Read through a deprecated name, the
+  result keeps the field names of 0.2.0.0, and `summarize_zratio_gauge()`
+  keeps its arguments.
+
 ## Documentation
 
 * New vignette, `vignette("fast-ggm")`, on the Gaussian graphical model route

@@ -288,8 +288,8 @@ test_that("bgm fits the hierarchical spec and attaches the trust gauge", {
   zd = fit@prior_normalizing_ratio_accuracy
   expect_false(is.null(zd))
   expect_equal(nrow(zd$per_chain), 2L)
-  expect_true(all(is.finite(zd$per_chain$flip_rate)))
-  expect_true(all(zd$per_chain$n_ent >= 0))
+  expect_true(all(is.finite(zd$per_chain$fraction_decisions_changed)))
+  expect_true(all(zd$per_chain$n_qualified >= 0))
   expect_false(zd$flagged)
   expect_equal(fit@arguments$precision_graph_prior, "hierarchical")
   # The joint-path hyperparameter correction must not run on this path;
@@ -326,8 +326,8 @@ test_that("a continuous fit defaults to the hierarchical spec (F-010)", {
   # Re-derived from the flipped default: an unnamed precision_graph_prior on
   # continuous data now resolves to "hierarchical", which means the fit records
   # that value and the trust gauge runs, where the joint default recorded
-  # "joint" and left prior_normalizing_ratio_accuracy NULL. The joint path is still one argument
-  # away, and the second half asserts it is unchanged.
+  # "joint" and left prior_normalizing_ratio_accuracy NULL. The joint path is
+  # still one argument away, and the second half asserts it is unchanged.
   Y = hier_test_data(q = 6)
   fit_args = list(
     x = Y, variable_type = "continuous",
@@ -425,7 +425,7 @@ test_that("mixed data supports the hierarchical spec on the continuous block", {
   )
   zd = fit@prior_normalizing_ratio_accuracy
   expect_false(is.null(zd))
-  expect_true(is.finite(zd$per_chain$flip_rate))
+  expect_true(is.finite(zd$per_chain$fraction_decisions_changed))
   expect_false(zd$flagged)
   expect_equal(fit@arguments$precision_graph_prior, "hierarchical")
 })

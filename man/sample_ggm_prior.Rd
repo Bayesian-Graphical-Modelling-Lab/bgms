@@ -163,7 +163,8 @@ matrix (\code{n_samples x p}) of sampled cluster allocations
 comparison, as returned by
 \code{\link{summarize_prior_normalizing_ratio_accuracy}}.}
 \item{\code{zratio_diagnostics}}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}}
-The same result under its old name.}
+The same result under its old name, with the field names of bgms
+0.2.0.0.}
 }
 }
 \description{

@@ -18,29 +18,16 @@ summarize_zratio_gauge(
 \code{se_mean}, \code{se_sd}, \code{se_mcse}, \code{n_ent}, \code{n_ref},
 \code{n_capped}).}
 
-\item{threshold}{Numeric. Flag threshold on \code{flip_rate} (default
-\code{0.01}).}
+\item{threshold, harm_inputs, harm_threshold}{The arguments
+\code{decisions_changed_threshold}, \code{inclusion_probability_inputs} and
+\code{inclusion_probability_change_threshold} of
+\code{\link[=summarize_prior_normalizing_ratio_accuracy]{summarize_prior_normalizing_ratio_accuracy()}}.}
 
 \item{verbose}{Logical. Print the flagged chains (default \code{TRUE}).}
-
-\item{harm_inputs}{Optional list needed to compute \code{harm_pred}:
-\code{pip}, a list with one numeric vector per chain of the posterior
-inclusion probabilities of the edges the approximation applies to (every
-edge in a Gaussian graphical model, the edges between two continuous
-variables in a mixed model), and, for a Beta-Bernoulli edge prior, its
-parameters \code{a} and \code{b} (\code{NULL} for a fixed inclusion
-probability). In a mixed model the inclusion probability is shared by
-more edges than those; give the inclusion probabilities of all of them
-as \code{pool_pip}, in the same form as \code{pip}. With \code{NULL}
-(default) \code{harm_pred} is \code{NA} and only \code{flip_rate} flags.}
-
-\item{harm_threshold}{Numeric. Flag threshold on \code{harm_pred}, in units
-of inclusion probability (default \code{0.02}). The default lies between
-the values seen in fits known to be accurate and in a fit known to be
-biased.}
 }
 \value{
-See \code{\link[=summarize_prior_normalizing_ratio_accuracy]{summarize_prior_normalizing_ratio_accuracy()}}.
+The result of \code{\link[=summarize_prior_normalizing_ratio_accuracy]{summarize_prior_normalizing_ratio_accuracy()}}, with
+the field names of bgms 0.2.0.0.
 }
 \description{
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}}

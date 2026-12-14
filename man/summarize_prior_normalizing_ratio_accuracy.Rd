@@ -6,10 +6,10 @@
 \usage{
 summarize_prior_normalizing_ratio_accuracy(
   chains,
-  threshold = 0.01,
+  decisions_changed_threshold = 0.01,
   verbose = TRUE,
-  harm_inputs = NULL,
-  harm_threshold = 0.02
+  inclusion_probability_inputs = NULL,
+  inclusion_probability_change_threshold = 0.02
 )
 }
 \arguments{
@@ -18,12 +18,13 @@ summarize_prior_normalizing_ratio_accuracy(
 \code{se_mean}, \code{se_sd}, \code{se_mcse}, \code{n_ent}, \code{n_ref},
 \code{n_capped}).}
 
-\item{threshold}{Numeric. Flag threshold on \code{flip_rate} (default
-\code{0.01}).}
+\item{decisions_changed_threshold}{Numeric. Flag threshold on
+\code{fraction_decisions_changed} (default \code{0.01}).}
 
 \item{verbose}{Logical. Print the flagged chains (default \code{TRUE}).}
 
-\item{harm_inputs}{Optional list needed to compute \code{harm_pred}:
+\item{inclusion_probability_inputs}{Optional list needed to compute
+\code{inclusion_probability_change}:
 \code{pip}, a list with one numeric vector per chain of the posterior
 inclusion probabilities of the edges the approximation applies to (every
 edge in a Gaussian graphical model, the edges between two continuous
@@ -32,30 +33,37 @@ parameters \code{a} and \code{b} (\code{NULL} for a fixed inclusion
 probability). In a mixed model the inclusion probability is shared by
 more edges than those; give the inclusion probabilities of all of them
 as \code{pool_pip}, in the same form as \code{pip}. With \code{NULL}
-(default) \code{harm_pred} is \code{NA} and only \code{flip_rate} flags.}
+(default) \code{inclusion_probability_change} is \code{NA} and only
+\code{fraction_decisions_changed} flags.}
 
-\item{harm_threshold}{Numeric. Flag threshold on \code{harm_pred}, in units
-of inclusion probability (default \code{0.02}). The default lies between
-the values seen in fits known to be accurate and in a fit known to be
-biased.}
+\item{inclusion_probability_change_threshold}{Numeric. Flag threshold on
+\code{inclusion_probability_change}, in units of inclusion probability
+(default \code{0.02}). The default lies between the values seen in fits
+known to be accurate and in a fit known to be biased.}
 }
 \value{
 An invisible named list:
 \describe{
 \item{\code{per_chain}}{Data frame with one row per chain:
-\code{flip_rate} and its \code{flag}; the mean and standard deviation
-of the error of the approximated log ratio (\code{se_mean},
-\code{se_sd}); the Monte Carlo part \code{se_mcse} and the total
-\code{se_se} of the standard error of \code{se_mean}; the Monte Carlo
-error of \code{flip_rate} (\code{noise_floor}); the number of
-moves that qualified (\code{n_ent}), were compared (\code{n_ref})
-and were skipped (\code{n_capped}); the smallest and largest number
-of other variables in a compared move (\code{block_lo},
-\code{block_hi}); \code{amplification} (\code{A} above); \code{kappa}
-(\code{m A}, the predicted shift per unit of error); \code{harm_pred}
-and \code{harm_flag}.}
-\item{\code{threshold}}{The flag threshold on \code{flip_rate}.}
-\item{\code{harm_threshold}}{The flag threshold on \code{harm_pred}.}
+\code{fraction_decisions_changed} and its flag
+(\code{decisions_changed_flag}); the mean and standard deviation of
+the error of the approximated log ratio (\code{error_mean},
+\code{error_sd}); the Monte Carlo part \code{error_mean_mcse} and the
+total \code{error_mean_se} of the standard error of
+\code{error_mean}; the Monte Carlo error of
+\code{fraction_decisions_changed} (\code{decisions_changed_mcse});
+the number of moves that qualified (\code{n_qualified}), were
+compared (\code{n_compared}) and were skipped (\code{n_skipped}); the
+smallest and largest number of other variables in a compared move
+(\code{other_variables_min}, \code{other_variables_max});
+\code{feedback_factor} (\code{A} above);
+\code{change_per_unit_error} (\code{m A}, the predicted change per
+unit of error); \code{inclusion_probability_change} and its flag
+(\code{inclusion_probability_change_flag}).}
+\item{\code{decisions_changed_threshold}}{The flag threshold on
+\code{fraction_decisions_changed}.}
+\item{\code{inclusion_probability_change_threshold}}{The flag threshold
+on \code{inclusion_probability_change}.}
 \item{\code{flagged}}{Logical. \code{TRUE} when any chain is flagged on
 either statistic.}
 }
@@ -69,16 +77,17 @@ compared with the one computed with a Monte Carlo estimate of the ratio.
 The stored draws are not changed. This function reports two statistics per
 chain:
 \describe{
-\item{\code{flip_rate}}{The estimated fraction of edge decisions that
-would come out differently with the Monte Carlo estimate. A chain is
-flagged when
-\code{flip_rate} exceeds \code{threshold} by more than the Monte Carlo
-error of that estimate.}
-\item{\code{harm_pred}}{The predicted shift of the mean posterior
-inclusion probability caused by the measured error. A chain is flagged
-when \code{harm_pred} exceeds \code{harm_threshold} and the measured
-error is more than twice its standard error. It is computed for
-Bernoulli and Beta-Bernoulli edge priors and is \code{NA} otherwise.}
+\item{\code{fraction_decisions_changed}}{The estimated fraction of edge
+decisions that would come out differently with the Monte Carlo
+estimate. A chain is flagged when it exceeds
+\code{decisions_changed_threshold} by more than the Monte Carlo error
+of that estimate.}
+\item{\code{inclusion_probability_change}}{The predicted change of the
+mean posterior inclusion probability caused by the measured error. A
+chain is flagged when it exceeds
+\code{inclusion_probability_change_threshold} and the measured error is
+more than twice its standard error. It is computed for Bernoulli and
+Beta-Bernoulli edge priors and is \code{NA} otherwise.}
 }
 
 The function reads the \code{zratio$gauge} element of each chain's sampler
@@ -90,12 +99,13 @@ more other variables. For other moves the approximation is exact. In a
 sparse graph few or no moves qualify, and the result can be empty.
 
 Each sweep makes the comparison for a limited number of moves, so in a
-dense graph on many variables these are a small sample: \code{n_ref} of the
-\code{n_ent} that qualify, with the rest counted in \code{n_capped}. An
-error with the same sign for every edge shows up in such a sample. An error
-on a few specific edges may not.
+dense graph on many variables these are a small sample: \code{n_compared}
+of the \code{n_qualified} that qualify, with the rest counted in
+\code{n_skipped}. An error with the same sign for every edge shows up in
+such a sample. An error on a few specific edges may not.
 
-\code{harm_pred} is \code{|mean(m_e s_e)| * A}. Here \code{s_e} is the error
+\code{inclusion_probability_change} is \code{|mean(m_e s_e)| * A}. Here
+\code{s_e} is the error
 of the approximated log ratio in compared move \code{e}, and
 \code{m_e = p_e (1 - p_e)}, with \code{p_e} the posterior inclusion
 probability of that edge. \code{A = 1 / (1 - g)} is larger than 1 under a
@@ -106,7 +116,7 @@ with \code{E} the number of edges, \code{m} the mean of
 \code{p_e (1 - p_e)} over all edges, and \code{theta} the estimated
 inclusion probability. For a fixed inclusion probability \code{g = 0} and
 \code{A = 1}. When the errors per decision are not available,
-\code{|se_mean| * m * A} is used.
+\code{|error_mean| * m * A} is used.
 }
 \section{Shapes below 0.5}{
 

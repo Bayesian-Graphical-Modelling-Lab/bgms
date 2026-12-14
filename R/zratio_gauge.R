@@ -8,16 +8,17 @@
 #' The stored draws are not changed. This function reports two statistics per
 #' chain:
 #' \describe{
-#'   \item{\code{flip_rate}}{The estimated fraction of edge decisions that
-#'     would come out differently with the Monte Carlo estimate. A chain is
-#'     flagged when
-#'     \code{flip_rate} exceeds \code{threshold} by more than the Monte Carlo
-#'     error of that estimate.}
-#'   \item{\code{harm_pred}}{The predicted shift of the mean posterior
-#'     inclusion probability caused by the measured error. A chain is flagged
-#'     when \code{harm_pred} exceeds \code{harm_threshold} and the measured
-#'     error is more than twice its standard error. It is computed for
-#'     Bernoulli and Beta-Bernoulli edge priors and is \code{NA} otherwise.}
+#'   \item{\code{fraction_decisions_changed}}{The estimated fraction of edge
+#'     decisions that would come out differently with the Monte Carlo
+#'     estimate. A chain is flagged when it exceeds
+#'     \code{decisions_changed_threshold} by more than the Monte Carlo error
+#'     of that estimate.}
+#'   \item{\code{inclusion_probability_change}}{The predicted change of the
+#'     mean posterior inclusion probability caused by the measured error. A
+#'     chain is flagged when it exceeds
+#'     \code{inclusion_probability_change_threshold} and the measured error is
+#'     more than twice its standard error. It is computed for Bernoulli and
+#'     Beta-Bernoulli edge priors and is \code{NA} otherwise.}
 #' }
 #'
 #' The function reads the \code{zratio$gauge} element of each chain's sampler
@@ -29,12 +30,13 @@
 #' sparse graph few or no moves qualify, and the result can be empty.
 #'
 #' Each sweep makes the comparison for a limited number of moves, so in a
-#' dense graph on many variables these are a small sample: \code{n_ref} of the
-#' \code{n_ent} that qualify, with the rest counted in \code{n_capped}. An
-#' error with the same sign for every edge shows up in such a sample. An error
-#' on a few specific edges may not.
+#' dense graph on many variables these are a small sample: \code{n_compared}
+#' of the \code{n_qualified} that qualify, with the rest counted in
+#' \code{n_skipped}. An error with the same sign for every edge shows up in
+#' such a sample. An error on a few specific edges may not.
 #'
-#' \code{harm_pred} is \code{|mean(m_e s_e)| * A}. Here \code{s_e} is the error
+#' \code{inclusion_probability_change} is \code{|mean(m_e s_e)| * A}. Here
+#' \code{s_e} is the error
 #' of the approximated log ratio in compared move \code{e}, and
 #' \code{m_e = p_e (1 - p_e)}, with \code{p_e} the posterior inclusion
 #' probability of that edge. \code{A = 1 / (1 - g)} is larger than 1 under a
@@ -45,16 +47,17 @@
 #' \code{p_e (1 - p_e)} over all edges, and \code{theta} the estimated
 #' inclusion probability. For a fixed inclusion probability \code{g = 0} and
 #' \code{A = 1}. When the errors per decision are not available,
-#' \code{|se_mean| * m * A} is used.
+#' \code{|error_mean| * m * A} is used.
 #'
 #' @param chains List of per-chain sampler outputs, each with a
 #'   \code{zratio$gauge} element (\code{flip_rate}, \code{noise_floor},
 #'   \code{se_mean}, \code{se_sd}, \code{se_mcse}, \code{n_ent}, \code{n_ref},
 #'   \code{n_capped}).
-#' @param threshold Numeric. Flag threshold on \code{flip_rate} (default
-#'   \code{0.01}).
+#' @param decisions_changed_threshold Numeric. Flag threshold on
+#'   \code{fraction_decisions_changed} (default \code{0.01}).
 #' @param verbose Logical. Print the flagged chains (default \code{TRUE}).
-#' @param harm_inputs Optional list needed to compute \code{harm_pred}:
+#' @param inclusion_probability_inputs Optional list needed to compute
+#'   \code{inclusion_probability_change}:
 #'   \code{pip}, a list with one numeric vector per chain of the posterior
 #'   inclusion probabilities of the edges the approximation applies to (every
 #'   edge in a Gaussian graphical model, the edges between two continuous
@@ -63,28 +66,35 @@
 #'   probability). In a mixed model the inclusion probability is shared by
 #'   more edges than those; give the inclusion probabilities of all of them
 #'   as \code{pool_pip}, in the same form as \code{pip}. With \code{NULL}
-#'   (default) \code{harm_pred} is \code{NA} and only \code{flip_rate} flags.
-#' @param harm_threshold Numeric. Flag threshold on \code{harm_pred}, in units
-#'   of inclusion probability (default \code{0.02}). The default lies between
-#'   the values seen in fits known to be accurate and in a fit known to be
-#'   biased.
+#'   (default) \code{inclusion_probability_change} is \code{NA} and only
+#'   \code{fraction_decisions_changed} flags.
+#' @param inclusion_probability_change_threshold Numeric. Flag threshold on
+#'   \code{inclusion_probability_change}, in units of inclusion probability
+#'   (default \code{0.02}). The default lies between the values seen in fits
+#'   known to be accurate and in a fit known to be biased.
 #'
 #' @return An invisible named list:
 #'   \describe{
 #'     \item{\code{per_chain}}{Data frame with one row per chain:
-#'       \code{flip_rate} and its \code{flag}; the mean and standard deviation
-#'       of the error of the approximated log ratio (\code{se_mean},
-#'       \code{se_sd}); the Monte Carlo part \code{se_mcse} and the total
-#'       \code{se_se} of the standard error of \code{se_mean}; the Monte Carlo
-#'       error of \code{flip_rate} (\code{noise_floor}); the number of
-#'       moves that qualified (\code{n_ent}), were compared (\code{n_ref})
-#'       and were skipped (\code{n_capped}); the smallest and largest number
-#'       of other variables in a compared move (\code{block_lo},
-#'       \code{block_hi}); \code{amplification} (\code{A} above); \code{kappa}
-#'       (\code{m A}, the predicted shift per unit of error); \code{harm_pred}
-#'       and \code{harm_flag}.}
-#'     \item{\code{threshold}}{The flag threshold on \code{flip_rate}.}
-#'     \item{\code{harm_threshold}}{The flag threshold on \code{harm_pred}.}
+#'       \code{fraction_decisions_changed} and its flag
+#'       (\code{decisions_changed_flag}); the mean and standard deviation of
+#'       the error of the approximated log ratio (\code{error_mean},
+#'       \code{error_sd}); the Monte Carlo part \code{error_mean_mcse} and the
+#'       total \code{error_mean_se} of the standard error of
+#'       \code{error_mean}; the Monte Carlo error of
+#'       \code{fraction_decisions_changed} (\code{decisions_changed_mcse});
+#'       the number of moves that qualified (\code{n_qualified}), were
+#'       compared (\code{n_compared}) and were skipped (\code{n_skipped}); the
+#'       smallest and largest number of other variables in a compared move
+#'       (\code{other_variables_min}, \code{other_variables_max});
+#'       \code{feedback_factor} (\code{A} above);
+#'       \code{change_per_unit_error} (\code{m A}, the predicted change per
+#'       unit of error); \code{inclusion_probability_change} and its flag
+#'       (\code{inclusion_probability_change_flag}).}
+#'     \item{\code{decisions_changed_threshold}}{The flag threshold on
+#'       \code{fraction_decisions_changed}.}
+#'     \item{\code{inclusion_probability_change_threshold}}{The flag threshold
+#'       on \code{inclusion_probability_change}.}
 #'     \item{\code{flagged}}{Logical. \code{TRUE} when any chain is flagged on
 #'       either statistic.}
 #'   }
@@ -119,12 +129,14 @@
 #' @family diagnostics
 #' @export
 summarize_prior_normalizing_ratio_accuracy = function(
-  chains, threshold = 0.01, verbose = TRUE,
-  harm_inputs = NULL, harm_threshold = 0.02
+  chains, decisions_changed_threshold = 0.01, verbose = TRUE,
+  inclusion_probability_inputs = NULL,
+  inclusion_probability_change_threshold = 0.02
 ) {
-  # Keep the original chain indices: harm_inputs$pip is positional over ALL
-  # chains, so a chain without gauge output (e.g. an interrupt during another
-  # chain's sweeps) must not shift the pip alignment of the chains after it.
+  inputs = inclusion_probability_inputs
+  # Keep the original chain indices: inputs$pip is positional over ALL chains,
+  # so a chain without gauge output (e.g. an interrupt during another chain's
+  # sweeps) must not shift the pip alignment of the chains after it.
   keep = which(vapply(
     chains,
     function(ch) !is.null(ch$zratio) && !is.null(ch$zratio$gauge),
@@ -153,13 +165,13 @@ summarize_prior_normalizing_ratio_accuracy = function(
       NA_real_
     }
 
-    amplification = NA_real_
-    kappa = NA_real_
-    harm_pred = NA_real_
-    harm_flag = FALSE
-    if(!is.null(harm_inputs) && length(harm_inputs$pip) >= c_idx &&
-      !is.null(harm_inputs$pip[[c_idx]])) {
-      pip = as.numeric(harm_inputs$pip[[c_idx]])
+    feedback_factor = NA_real_
+    change_per_unit_error = NA_real_
+    inclusion_probability_change = NA_real_
+    inclusion_probability_change_flag = FALSE
+    if(!is.null(inputs) && length(inputs$pip) >= c_idx &&
+      !is.null(inputs$pip[[c_idx]])) {
+      pip = as.numeric(inputs$pip[[c_idx]])
       m_bar = mean(pip * (1 - pip))
       n_edges = length(pip)
 
@@ -170,24 +182,24 @@ summarize_prior_normalizing_ratio_accuracy = function(
       # from all three edge classes; the pool is then supplied separately and
       # the gain is read off it, so the feedback is not understated by the size
       # of the audited block.
-      pool = if(is.null(harm_inputs$pool_pip) ||
-        is.null(harm_inputs$pool_pip[[c_idx]])) {
+      pool = if(is.null(inputs$pool_pip) ||
+        is.null(inputs$pool_pip[[c_idx]])) {
         pip
       } else {
-        as.numeric(harm_inputs$pool_pip[[c_idx]])
+        as.numeric(inputs$pool_pip[[c_idx]])
       }
       n_pool = length(pool)
       m_bar_pool = mean(pool * (1 - pool))
-      gain = if(!is.null(harm_inputs$a) && !is.null(harm_inputs$b)) {
-        a = as.numeric(harm_inputs$a)
-        b = as.numeric(harm_inputs$b)
+      gain = if(!is.null(inputs$a) && !is.null(inputs$b)) {
+        a = as.numeric(inputs$a)
+        b = as.numeric(inputs$b)
         theta_hat = (a + sum(pool)) / (a + b + n_pool)
         n_pool * m_bar_pool / (theta_hat * (1 - theta_hat) * (a + b + n_pool))
       } else {
         0
       }
-      amplification = 1 / (1 - min(gain, 0.98))
-      kappa = m_bar * amplification
+      feedback_factor = 1 / (1 - min(gain, 0.98))
+      change_per_unit_error = m_bar * feedback_factor
 
       # Sensitivity-weighted first-order predictor from the per-pair audit
       # stream (edge e with error s_e contributes m_e s_e); falls back to
@@ -212,13 +224,16 @@ summarize_prior_normalizing_ratio_accuracy = function(
         }, numeric(1))) / n_rec^2
         noise2 = sum((m_rec * as.numeric(g$pair_mcse))^2) / n_rec^2
         se_num = sqrt(cr + noise2)
-        harm_pred = num * amplification
+        inclusion_probability_change = num * feedback_factor
         resolved = is.finite(se_num) && num > 2 * se_num
       } else {
-        harm_pred = abs(se_mean) * m_bar * amplification
+        inclusion_probability_change = abs(se_mean) * m_bar * feedback_factor
         resolved = is.finite(se_se) && abs(se_mean) > 2 * se_se
       }
-      harm_flag = isTRUE(resolved && harm_pred > harm_threshold)
+      inclusion_probability_change_flag = isTRUE(
+        resolved &&
+          inclusion_probability_change > inclusion_probability_change_threshold
+      )
     }
 
     # Mediating-block sizes the audit actually covered; the remediation text
@@ -226,26 +241,29 @@ summarize_prior_normalizing_ratio_accuracy = function(
     pair_m = if(is.null(g$pair_m)) integer(0) else as.integer(g$pair_m)
     data.frame(
       chain = c_idx,
-      flip_rate = flip,
-      flag = isTRUE(flip > threshold + floor),
-      se_mean = se_mean,
-      se_sd = se_sd,
-      se_mcse = se_mcse,
-      se_se = se_se,
-      noise_floor = floor,
-      n_ent = as.integer(g$n_ent),
-      n_ref = n_ref,
-      n_capped = as.integer(g$n_capped),
-      block_lo = if(length(pair_m)) min(pair_m) else NA_integer_,
-      block_hi = if(length(pair_m)) max(pair_m) else NA_integer_,
-      amplification = amplification,
-      kappa = kappa,
-      harm_pred = harm_pred,
-      harm_flag = harm_flag
+      fraction_decisions_changed = flip,
+      decisions_changed_flag = isTRUE(
+        flip > decisions_changed_threshold + floor
+      ),
+      error_mean = se_mean,
+      error_sd = se_sd,
+      error_mean_mcse = se_mcse,
+      error_mean_se = se_se,
+      decisions_changed_mcse = floor,
+      n_qualified = as.integer(g$n_ent),
+      n_compared = n_ref,
+      n_skipped = as.integer(g$n_capped),
+      other_variables_min = if(length(pair_m)) min(pair_m) else NA_integer_,
+      other_variables_max = if(length(pair_m)) max(pair_m) else NA_integer_,
+      feedback_factor = feedback_factor,
+      change_per_unit_error = change_per_unit_error,
+      inclusion_probability_change = inclusion_probability_change,
+      inclusion_probability_change_flag = inclusion_probability_change_flag
     )
   })
   per_chain = do.call(rbind, rows)
-  flagged = any(per_chain$flag) || any(per_chain$harm_flag)
+  flagged = any(per_chain$decisions_changed_flag) ||
+    any(per_chain$inclusion_probability_change_flag)
 
   # Print the flagged chains under one header, as cat() output with one bullet
   # per chain like the NUTS block, followed by one block of advice. The
@@ -260,32 +278,32 @@ summarize_prior_normalizing_ratio_accuracy = function(
     for(i in seq_len(nrow(per_chain))) {
       pc = per_chain[i, ]
       compared = sprintf(
-        "%s of %s moves compared", count(pc$n_ref), count(pc$n_ent)
+        "%s of %s moves compared", count(pc$n_compared), count(pc$n_qualified)
       )
-      if(pc$flag) {
+      if(pc$decisions_changed_flag) {
         cat(sprintf(
           paste0(
             "  - Chain %d: an estimated %.1f%% of edge decisions would come ",
             "out differently with a Monte Carlo estimate of the ratio (%s%s).\n"
           ),
-          pc$chain, 100 * pc$flip_rate, compared,
-          if(is.na(pc$block_lo)) {
+          pc$chain, 100 * pc$fraction_decisions_changed, compared,
+          if(is.na(pc$other_variables_min)) {
             ""
           } else {
             sprintf(
               ", with %d to %d other variables involved",
-              pc$block_lo, pc$block_hi
+              pc$other_variables_min, pc$other_variables_max
             )
           }
         ))
       }
-      if(pc$harm_flag) {
+      if(pc$inclusion_probability_change_flag) {
         cat(sprintf(
           paste0(
             "  - Chain %d: the approximation shifts the mean inclusion ",
             "probability by an estimated %.2f (%s).\n"
           ),
-          pc$chain, pc$harm_pred, compared
+          pc$chain, pc$inclusion_probability_change, compared
         ))
       }
     }
@@ -302,8 +320,10 @@ summarize_prior_normalizing_ratio_accuracy = function(
   }
 
   invisible(list(
-    per_chain = per_chain, threshold = threshold,
-    harm_threshold = harm_threshold,
+    per_chain = per_chain,
+    decisions_changed_threshold = decisions_changed_threshold,
+    inclusion_probability_change_threshold =
+      inclusion_probability_change_threshold,
     flagged = flagged
   ))
 }
@@ -318,8 +338,13 @@ summarize_prior_normalizing_ratio_accuracy = function(
 #' [summarize_prior_normalizing_ratio_accuracy()].
 #'
 #' @inheritParams summarize_prior_normalizing_ratio_accuracy
+#' @param threshold,harm_inputs,harm_threshold The arguments
+#'   `decisions_changed_threshold`, `inclusion_probability_inputs` and
+#'   `inclusion_probability_change_threshold` of
+#'   [summarize_prior_normalizing_ratio_accuracy()].
 #'
-#' @return See [summarize_prior_normalizing_ratio_accuracy()].
+#' @return The result of [summarize_prior_normalizing_ratio_accuracy()], with
+#'   the field names of bgms 0.2.0.0.
 #'
 #' @keywords internal
 #' @export
@@ -329,11 +354,55 @@ summarize_zratio_gauge = function(chains, threshold = 0.01, verbose = TRUE,
     "0.2.0.1", "summarize_zratio_gauge()",
     "summarize_prior_normalizing_ratio_accuracy()"
   )
-  summarize_prior_normalizing_ratio_accuracy(
+  result = summarize_prior_normalizing_ratio_accuracy(
     chains,
-    threshold = threshold, verbose = verbose,
-    harm_inputs = harm_inputs, harm_threshold = harm_threshold
+    decisions_changed_threshold = threshold, verbose = verbose,
+    inclusion_probability_inputs = harm_inputs,
+    inclusion_probability_change_threshold = harm_threshold
   )
+  invisible(accuracy_field_names(result, deprecated = TRUE))
+}
+
+# The fields of the result of summarize_prior_normalizing_ratio_accuracy(),
+# each with its name in bgms 0.2.0.0.
+.accuracy_field_names = c(
+  decisions_changed_threshold = "threshold",
+  inclusion_probability_change_threshold = "harm_threshold",
+  fraction_decisions_changed = "flip_rate",
+  decisions_changed_flag = "flag",
+  decisions_changed_mcse = "noise_floor",
+  error_mean = "se_mean",
+  error_sd = "se_sd",
+  error_mean_mcse = "se_mcse",
+  error_mean_se = "se_se",
+  n_qualified = "n_ent",
+  n_compared = "n_ref",
+  n_skipped = "n_capped",
+  other_variables_min = "block_lo",
+  other_variables_max = "block_hi",
+  feedback_factor = "amplification",
+  change_per_unit_error = "kappa",
+  inclusion_probability_change = "harm_pred",
+  inclusion_probability_change_flag = "harm_flag"
+)
+
+# Returns the result `x` of summarize_prior_normalizing_ratio_accuracy() with
+# its fields named as in bgms 0.2.0.0 when `deprecated` is TRUE, and with their
+# current names otherwise. The deprecated names of the result return the first.
+# The second is for a fit that was saved with bgms 0.2.0.0.
+accuracy_field_names = function(x, deprecated) {
+  if(is.null(x)) {
+    return(NULL)
+  }
+  from = if(deprecated) names(.accuracy_field_names) else .accuracy_field_names
+  to = if(deprecated) .accuracy_field_names else names(.accuracy_field_names)
+  rename = function(nm) {
+    i = match(nm, from)
+    ifelse(is.na(i), nm, to[i])
+  }
+  names(x) = rename(names(x))
+  names(x[["per_chain"]]) = rename(names(x[["per_chain"]]))
+  x
 }
 
 # TRUE if any chain carries recorded trust-gauge output, i.e. the in-chain gauge
@@ -570,7 +639,7 @@ zratio_extrapolation_notice = function(chains) {
 # ------------------------------------------------------------------------------
 # zratio_harm_inputs
 # ------------------------------------------------------------------------------
-# Assembles the harm_inputs argument of
+# Assembles the inclusion_probability_inputs argument of
 # summarize_prior_normalizing_ratio_accuracy() from per-chain edge-inclusion
 # probabilities and the edge-prior identity. The harm channel is
 # defined for the Bernoulli (fixed inclusion probability, no feedback) and
@@ -591,7 +660,8 @@ zratio_extrapolation_notice = function(chains) {
 #                    is wider than the audited block (mixed fits). NULL means
 #                    pool == audited block, which is the GGM case.
 #
-# Returns: A list for harm_inputs, or NULL when the edge prior is not covered.
+# Returns: A list for inclusion_probability_inputs, or NULL when the edge prior
+# is not covered.
 # ------------------------------------------------------------------------------
 zratio_harm_inputs = function(pip, edge_prior, a = NULL, b = NULL,
                               pool_pip = NULL) {

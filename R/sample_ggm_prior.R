@@ -173,7 +173,8 @@
 #'       comparison, as returned by
 #'       \code{\link{summarize_prior_normalizing_ratio_accuracy}}.}
 #'     \item{\code{zratio_diagnostics}}{`r lifecycle::badge("deprecated")`
-#'       The same result under its old name.}
+#'       The same result under its old name, with the field names of bgms
+#'       0.2.0.0.}
 #'   }
 #'
 #' @seealso \code{\link{cauchy_prior}}, \code{\link{normal_prior}},
@@ -481,10 +482,14 @@ sample_ggm_prior = function(
     out$prior_normalizing_ratio_accuracy =
       summarize_prior_normalizing_ratio_accuracy(
         results,
-        verbose = verbose, harm_inputs = harm_inputs
+        verbose = verbose, inclusion_probability_inputs = harm_inputs
       )
-    # The result is also returned under the deprecated name.
-    out$zratio_diagnostics = out$prior_normalizing_ratio_accuracy
+    # The result is also returned under the deprecated name, with the field
+    # names of bgms 0.2.0.0.
+    out$zratio_diagnostics = accuracy_field_names(
+      out$prior_normalizing_ratio_accuracy,
+      deprecated = TRUE
+    )
     if(isTRUE(verbose) &&
       isTRUE(out$prior_normalizing_ratio_accuracy$flagged)) {
       cat("See vignette('diagnostics') for guidance.\n")

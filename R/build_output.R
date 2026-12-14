@@ -368,7 +368,7 @@ build_output_bgm = function(spec, raw) {
     results$prior_normalizing_ratio_accuracy =
       summarize_prior_normalizing_ratio_accuracy(
         zratio_chains,
-        verbose = TRUE, harm_inputs = harm_inputs
+        verbose = TRUE, inclusion_probability_inputs = harm_inputs
       )
   }
 
