@@ -135,7 +135,7 @@ draws = sample_ggm_prior(
   precision_scale_prior = gamma_prior(shape = 1, rate = 2),
   spec = "hierarchical", verbose = FALSE
 )
-draws$zratio_diagnostics$per_chain
+draws$prior_normalizing_ratio_accuracy$per_chain
 }
 
 }

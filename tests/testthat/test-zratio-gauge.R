@@ -170,7 +170,9 @@ test_that("a flagged chain prints the choice before the advice to compare more m
     pair_m = c(4L, 38L)
   )
   out = capture.output(
-    summarize_prior_normalizing_ratio_accuracy(list(list(zratio = list(gauge = gauge))))
+    summarize_prior_normalizing_ratio_accuracy(
+      list(list(zratio = list(gauge = gauge)))
+    )
   )
   txt = paste(out, collapse = " ")
 
@@ -201,11 +203,15 @@ test_that("a clean chain prints nothing", {
     flip_rate = 0.0001, noise_floor = 1e-4, se_mean = 0, se_sd = 0.02,
     se_mcse = 0.002, n_ent = 100, n_ref = 25, n_capped = 0, pair_m = c(3L, 5L)
   )
-  s = summarize_prior_normalizing_ratio_accuracy(list(list(zratio = list(gauge = gauge))))
+  s = summarize_prior_normalizing_ratio_accuracy(
+    list(list(zratio = list(gauge = gauge)))
+  )
   expect_false(s$flagged)
   expect_equal(
     capture.output(
-      summarize_prior_normalizing_ratio_accuracy(list(list(zratio = list(gauge = gauge))))
+      summarize_prior_normalizing_ratio_accuracy(
+        list(list(zratio = list(gauge = gauge)))
+      )
     ),
     character(0)
   )
@@ -225,7 +231,7 @@ biased_evidence_free_fit = function(shape) {
     precision_scale_prior = gamma_prior(shape = shape, rate = 6),
     spec = "hierarchical", edge_prior = beta_bernoulli_prior(9, 1),
     update_method = "gibbs",
-    zratio_diagnostics = TRUE, seed = 7L, verbose = FALSE
+    prior_normalizing_ratio_accuracy = TRUE, seed = 7L, verbose = FALSE
   )
 }
 
@@ -238,11 +244,11 @@ test_that("a known-biased evidence-free fit fires the harm channel", {
   # themselves unscored there, which is what the cell warns about; the fixture
   # is chosen for the kernel it reaches, not as a certified cell.
   f = suppressWarnings(biased_evidence_free_fit(0.4))
-  pc = f$zratio_diagnostics$per_chain
+  pc = f$prior_normalizing_ratio_accuracy$per_chain
   expect_true(is.finite(pc$se_mcse) && pc$se_mcse > 0)
   expect_true(is.finite(pc$harm_pred))
   expect_gt(pc$amplification, 5)
-  expect_gt(pc$harm_pred, f$zratio_diagnostics$harm_threshold)
+  expect_gt(pc$harm_pred, f$prior_normalizing_ratio_accuracy$harm_threshold)
   expect_true(pc$harm_flag)
   # Rung 1 stays quiet: the coarse kernel is invisible on the flip rate, which
   # is why the harm channel is a separate one.
@@ -258,9 +264,9 @@ test_that("the deployed surface holds that fixture under the harm threshold", {
   # five-fold and the flag correctly stays down. This is the harm channel's
   # negative control on a cell that is genuinely at risk.
   f = biased_evidence_free_fit(2)
-  pc = f$zratio_diagnostics$per_chain
+  pc = f$prior_normalizing_ratio_accuracy$per_chain
   expect_gt(pc$amplification, 5)
-  expect_lt(pc$harm_pred, f$zratio_diagnostics$harm_threshold)
+  expect_lt(pc$harm_pred, f$prior_normalizing_ratio_accuracy$harm_threshold)
   expect_false(pc$harm_flag)
 })
 
@@ -387,8 +393,8 @@ test_that("harm inputs stay aligned when a chain has no gauge output", {
 
 test_that("a mixed hierarchical fit reports harm, not NA (F-022)", {
   skip_on_cran()
-  # The mixed builder used to call summarize_prior_normalizing_ratio_accuracy() without
-  # harm_inputs, so harm_pred, amplification and kappa were permanently NA on
+  # The mixed builder used to call
+  # summarize_prior_normalizing_ratio_accuracy() without harm_inputs, so harm_pred, amplification and kappa were permanently NA on
   # every mixed fit -- the gauge's second channel was dead on that path. The
   # fixture is dense-leaning and evidence-free on the continuous block so the
   # audit stream is non-empty in a couple of seconds.
@@ -483,8 +489,8 @@ test_that("the prior sampler resolves gauge sweeps from the option (F-103)", {
   # sample_ggm_prior() hardwired 2 sweeps while the deployed path resolved
   # options(bgms.zratio_gauge_sweeps) through zratio_gauge_sweeps(). The two
   # now share one resolution, so an audit measured on the prior chain describes
-  # the audit a deployed fit performs. zratio_diagnostics stays the on/off
-  # switch: it is not the precision.
+  # the audit a deployed fit performs. prior_normalizing_ratio_accuracy stays
+  # the on/off switch: it is not the precision.
   prior_fit = function(...) {
     sample_ggm_prior(
       p = 10L, n_samples = 200L, n_warmup = 100L,
@@ -496,7 +502,8 @@ test_that("the prior sampler resolves gauge sweeps from the option (F-103)", {
   }
   n_ref_at = function(sweeps) {
     withr::local_options(bgms.zratio_gauge_sweeps = sweeps)
-    prior_fit(zratio_diagnostics = TRUE)$zratio_diagnostics$per_chain$n_ref
+    f = prior_fit(prior_normalizing_ratio_accuracy = TRUE)
+    f$prior_normalizing_ratio_accuracy$per_chain$n_ref
   }
 
   # The gauge references at most a fixed number of pairs per sweep, so a
@@ -507,5 +514,6 @@ test_that("the prior sampler resolves gauge sweeps from the option (F-103)", {
 
   # The on/off switch still wins over the option.
   withr::local_options(bgms.zratio_gauge_sweeps = 6L)
-  expect_null(prior_fit(zratio_diagnostics = FALSE)$zratio_diagnostics)
+  off = prior_fit(prior_normalizing_ratio_accuracy = FALSE)
+  expect_null(off$prior_normalizing_ratio_accuracy)
 })
