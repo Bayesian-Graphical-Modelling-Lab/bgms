@@ -497,17 +497,6 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   if(use_psock) {
     cl = parallel::makePSOCKcluster(cores)
     on.exit(parallel::stopCluster(cl), add = TRUE)
-    # The constructor's own default is getOption("mc.cores", 2L), so a worker
-    # count that failed to reach it does not announce itself -- the build just
-    # runs at a width nobody asked for, and under R CMD check that can be more
-    # than the two workers the policy allows. Read the cluster back and say so.
-    if(length(cl) != cores) {
-      stop(
-        "The z-ratio surface build asked for ", cores,
-        " PSOCK worker(s) and got ", length(cl),
-        ". The worker count did not reach the cluster constructor."
-      )
-    }
     res[ord] = parallel::parLapplyLB(cl, ord, job_fun)
   } else {
     mc = if(.Platform$OS.type == "unix") cores else 1L

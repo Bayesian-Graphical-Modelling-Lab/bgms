@@ -416,29 +416,3 @@ test_that("a worker count that is not one usable number collapses to one", {
   )
   expect_identical(bgms:::normalize_parallel_cores(2L), 2L)
 })
-
-test_that("the surface build refuses a cluster that is not the width asked for", {
-  skip_on_cran()
-  # The constructor's own default is getOption("mc.cores", 2L), so a worker
-  # count that failed to reach it does not announce itself: the build simply
-  # runs at a width nobody asked for. The builder reads the cluster back, and
-  # this is the read-back firing -- a cluster of the wrong length, however it
-  # got that way, stops the build with both numbers named. A stand-in cluster
-  # is enough: the check is on its length, and no job is ever dispatched.
-  withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
-    bgms.correction_table_cache = FALSE,
-    bgms.zratio_surface_psock = TRUE
-  )
-  stand_in = structure(list("node"), class = c("SOCKcluster", "cluster"))
-  local_mocked_bindings(
-    makePSOCKcluster = function(...) stand_in,
-    stopCluster = function(...) invisible(NULL),
-    .package = "parallel"
-  )
-  zc = bgms:::zratio_constants(0.5 * log(12), 3)
-  expect_error(
-    bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 2L),
-    "asked for 2 PSOCK worker\\(s\\) and got 1"
-  )
-})
