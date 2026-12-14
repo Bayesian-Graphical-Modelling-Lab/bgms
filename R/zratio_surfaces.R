@@ -537,7 +537,7 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   if(verbose) {
     secs = proc.time()[["elapsed"]] - t0
     message(
-      "Correction build complete (",
+      "Hierarchical prior specification: the approximation is built (",
       if(secs < 1) "< 1s" else paste0(round(secs), "s"), ")."
     )
   }
