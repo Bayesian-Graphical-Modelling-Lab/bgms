@@ -35,7 +35,6 @@ build_output_bgm = function(spec, raw) {
   num_thresholds = spec$precomputed$num_thresholds
   edge_selection = pr$edge_selection
   edge_prior = pr$edge_prior
-  arguments = build_arguments(spec)
 
   # Mixed MRF only. The sampler orders the variables as discrete first, then
   # continuous; disc_idx and cont_idx give their columns in the data.
@@ -288,12 +287,14 @@ build_output_bgm = function(spec, raw) {
 
     if(has_sbm) {
       results$posterior_mean_coclustering_matrix = co_occur_matrix
-      results = attach_sbm_posterior_summary(results, raw, arguments)
+      results = c(results, posterior_summary_SBM(
+        lapply(raw, `[[`, "allocations"), pr$dirichlet_alpha, pr$lambda
+      ))
     }
   }
 
   # --- arguments + class ------------------------------------------------------
-  results$arguments = arguments
+  results$arguments = build_arguments(spec)
   # Report the number of chains actually kept; failed chains are dropped
   # upstream, so raw holds only the survivors.
   results$arguments$num_chains = length(raw)
@@ -533,10 +534,9 @@ build_output_compare = function(spec, raw) {
     results$posterior_summary_pairwise_allocations = sbm_convergence$sbm_summary
     results$posterior_mean_coclustering_matrix = sbm_convergence$co_occur_matrix
 
-    results = attach_sbm_posterior_summary(
-      results, raw,
-      list(dirichlet_alpha = p$dirichlet_alpha, lambda = p$lambda)
-    )
+    results = c(results, posterior_summary_SBM(
+      lapply(raw, `[[`, "allocations"), p$dirichlet_alpha, p$lambda
+    ))
   }
 
   # --- raw_samples ------------------------------------------------------------
@@ -957,31 +957,6 @@ attach_sampler_diagnostics = function(results, raw, update_method,
       target_accept = target_accept
     )
   }
-  results
-}
-
-
-# ------------------------------------------------------------------
-# attach_sbm_posterior_summary
-# ------------------------------------------------------------------
-# Attach the Stochastic-Block posterior allocation summary (mean,
-# mode, and block count) to a results list.
-#
-# @param results    Results list under construction.
-# @param raw        Normalized per-chain list (each carrying $allocations).
-# @param arguments  List with dirichlet_alpha and lambda, forwarded to
-#                   posterior_summary_SBM().
-#
-# Returns: `results`, with the three SBM allocation fields attached.
-# ------------------------------------------------------------------
-attach_sbm_posterior_summary = function(results, raw, arguments) {
-  sbm_summary = posterior_summary_SBM(
-    allocations = lapply(raw, `[[`, "allocations"),
-    arguments = arguments
-  )
-  results$posterior_mean_allocations = sbm_summary$allocations_mean
-  results$posterior_mode_allocations = sbm_summary$allocations_mode
-  results$posterior_num_blocks = sbm_summary$blocks
   results
 }
 
