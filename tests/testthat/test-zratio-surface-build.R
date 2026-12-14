@@ -348,7 +348,7 @@ test_that("the socket-cluster build path matches the serial build", {
 
   zc = bgms:::zratio_constants(0.5 * log(12), 3)
   s1 = normal_surface(8L)
-  withr::local_options(bgms.zratio_surface_psock = TRUE)
+  withr::local_options(bgms.prior_normalizing_ratio_psock = TRUE)
   s2 = bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 2L)
   expect_equal(s1, s2, tolerance = 1e-8)
 })

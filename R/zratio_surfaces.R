@@ -472,9 +472,9 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   # but only for builds big enough to repay the ~1-2s worker launch -- below
   # the size-16 grid tier the whole serial build is cheaper than the cluster
   # start. Both schedules are dynamic and jobs self-seed, so every path
-  # returns identical surfaces. options(bgms.zratio_surface_psock) forces the
-  # cluster branch on or off (tests; forking-hostile unix hosts).
-  psock = getOption("bgms.zratio_surface_psock", NULL)
+  # returns identical surfaces. options(bgms.prior_normalizing_ratio_psock)
+  # forces the cluster branch on or off (tests; forking-hostile unix hosts).
+  psock = getOption("bgms.prior_normalizing_ratio_psock", NULL)
   use_psock = if(is.null(psock)) {
     .Platform$OS.type != "unix" && cores > 1L && max(jobs$n) >= 16
   } else {
