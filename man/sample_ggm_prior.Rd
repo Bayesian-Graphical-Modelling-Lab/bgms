@@ -60,7 +60,7 @@ Used only for \code{spec = "conditional"}.}
 \code{1} = edge included, \code{0} = excluded. Must be symmetric with
 \code{1}s on the diagonal. Default: full graph (all edges included).
 Used only for \code{spec = "conditional"} (the chain samples
-\eqn{K \mid \Gamma}); ignored for \code{spec = "joint"}.}
+\eqn{K \mid \Gamma}); ignored otherwise.}
 
 \item{delta}{Non-negative numeric, or \code{NULL} for the dimension-
 adaptive default. Determinant-tilt exponent: multiplies the prior
@@ -88,7 +88,8 @@ whenever an \code{edge_prior} object is supplied, including
 \code{bernoulli_prior()}, which carries its own probability.}
 
 \item{update_method}{One of \code{"adaptive-metropolis"} (default) or
-\code{"gibbs"}. Sampler driving the \code{spec = "joint"} chain; the
+\code{"gibbs"}. Sampler for \code{spec = "joint"} and
+\code{"hierarchical"}; the
 Gibbs chain uses the conjugate row and edge updates and needs no
 proposal tuning. Ignored when \code{spec = "conditional"} (NUTS).}
 
@@ -96,7 +97,7 @@ proposal tuning. Ignored when \code{spec = "conditional"} (NUTS).}
 \code{\link{bernoulli_prior}()}, \code{\link{beta_bernoulli_prior}()},
 or \code{\link{sbm_prior}()}, or \code{NULL} (default) for a Bernoulli
 prior with probability \code{edge_inclusion_prob}. Only for
-\code{spec = "joint"}.}
+\code{spec = "joint"} or \code{"hierarchical"}.}
 
 \item{apply_correction}{Logical. Apply the normalizing-constant correction
 to the hyperparameter updates (default \code{TRUE}; the correction table
@@ -135,8 +136,8 @@ off-diagonal entries of \eqn{K} for each draw, in row-major order
 (the upper triangle traversed by row)
 \eqn{(K_{12}, K_{13}, \ldots, K_{1p}, K_{23}, K_{24}, \ldots, K_{2p}, K_{34}, \ldots)}. Under
 \code{spec = "conditional"}, excluded edges are returned as
-\code{0}; under \code{spec = "joint"}, off-diagonals at excluded
-edges are sampled at \code{0} per the inclusion indicator.}
+\code{0}; under \code{"joint"} and \code{"hierarchical"}, the
+off-diagonal of an excluded edge is \code{0} in that draw.}
 \item{\code{K_diag}}{Numeric matrix of size
 \code{n_samples} x \code{p} containing the diagonal entries
 \eqn{K_{11}, \ldots, K_{pp}}.}
@@ -147,7 +148,8 @@ edges are sampled at \code{0} per the inclusion indicator.}
 the columns of \code{K_diag}.}
 \item{\code{edge_indicators}}{Under \code{spec = "conditional"}, the
 \code{p x p} integer matrix of fixed inclusion indicators used
-(full graph if not supplied). Under \code{spec = "joint"}, an
+(full graph if not supplied). Under \code{"joint"} and
+\code{"hierarchical"}, an
 \code{n_samples x p(p-1)/2} integer matrix of sampled
 \eqn{\Gamma_{ij}} indicators (column order matches
 \code{K_offdiag}).}
@@ -182,7 +184,8 @@ Uses the adaptive-Metropolis MH chain from \code{\link{bgm}} with
 edge selection on and the likelihood off, so the marginal on
 \eqn{\Gamma} is \eqn{\pi(\Gamma) \cdot Z(\Gamma)} (joint
 specification, not hierarchical). Useful for simulation-based
-calibration of \code{\link{bgm}}'s default sampler.
+calibration of \code{\link{bgm}} under
+\code{precision_graph_prior = "joint"}.
 \item \code{"hierarchical"}: sample \eqn{(K, \Gamma)} from the
 hierarchical specification \eqn{p(\Gamma) \, p(K \mid \Gamma)}, in
 which \eqn{p(K \mid \Gamma)} is divided by its normalizing constant
@@ -205,10 +208,11 @@ there. Output samples are reported as entries of \eqn{K}; convert with
 
 When \code{spec = "conditional"} and \code{edge_indicators} is supplied,
 off-diagonals at excluded positions are constrained to zero throughout
-the chain. \code{edge_indicators} is ignored when \code{spec = "joint"}
-(the chain samples \eqn{\Gamma}).
+the chain. \code{edge_indicators} is ignored when \code{spec} is
+\code{"joint"} or \code{"hierarchical"} (the chain samples \eqn{\Gamma}).
 
-When \code{spec = "joint"}, the chain is initialized from an ancestral
+When \code{spec} is \code{"joint"} or \code{"hierarchical"}, the chain is
+initialized from an ancestral
 draw of the edge prior (hyperparameters from their prior, then
 indicators given the hyperparameters), keyed to \code{seed}. Under a
 hierarchical edge prior the inclusion parameter and the graph density
