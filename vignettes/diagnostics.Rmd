@@ -248,7 +248,7 @@ With the hierarchical graph prior (`precision_graph_prior = "hierarchical"`, the
 
 ## What is measured
 
-After sampling, each chain runs a few extra sweeps of edge moves, two by default. For moves in these sweeps, the acceptance probability computed with the approximation is compared with the one computed with a Monte Carlo estimate of the ratio. The moves are those of the chain itself, so the comparison is made for the graphs the sampler visits. The stored draws are not changed. The result is stored in `fit$zratio_diag`, with one row per chain. Setting `options(bgms.zratio_gauge_sweeps = 0L)` before fitting turns the extra sweeps off, and `fit$zratio_diag` is then `NULL`.
+After sampling, each chain runs a few extra sweeps of edge moves, two by default. For moves in these sweeps, the acceptance probability computed with the approximation is compared with the one computed with a Monte Carlo estimate of the ratio. The moves are those of the chain itself, so the comparison is made for the graphs the sampler visits. The stored draws are not changed. The result is stored in `fit$prior_normalizing_ratio_accuracy`, with one row per chain. Setting `options(bgms.prior_normalizing_ratio_accuracy_sweeps = 0L)` before fitting turns the extra sweeps off, and `fit$prior_normalizing_ratio_accuracy` is then `NULL`.
 
 The comparison is made only for a move whose ratio depends on two or more other variables. For other moves the approximation is exact. In a sparse graph few or no moves qualify, and an empty result then means that there was nothing to compare. Each sweep compares a limited number of moves, however long the chain ran. The extra sweeps therefore add nothing for a sparse graph, and they take longer for a dense graph on a hundred or more variables. For a short exploratory fit of that kind it can be worth turning them off.
 
@@ -256,7 +256,7 @@ Two statistics are reported. The first is `flip_rate`, the estimated fraction of
 
 An error with the same sign for every edge can change few single decisions and still shift the inclusion probabilities, because it acts on every move the chain makes. The second statistic, `harm_pred`, is the predicted shift of the mean posterior inclusion probability caused by the measured error. It averages the error of each compared move, weighted by `p (1 - p)` for the posterior inclusion probability `p` of that edge, so an error on an edge with `p` near 0 or 1 counts little. Under a Beta-Bernoulli edge prior the average is multiplied by a factor larger than 1, because a shift in the number of edges also shifts the inclusion probability that is learned from them. A chain is flagged when `harm_pred` exceeds 0.02 and the measured error is more than twice its standard error. `harm_pred` concerns the mean over edges, and errors on single edges that cancel in the mean do not show in it. It is computed for the Bernoulli and Beta-Bernoulli edge priors and is `NA` otherwise.
 
-The `per_chain` data frame in `fit$zratio_diag` has the following fields (one row per chain):
+The `per_chain` data frame in `fit$prior_normalizing_ratio_accuracy` has the following fields (one row per chain):
 
 - **flip_rate**: The estimated fraction of edge decisions that would come out differently with the Monte Carlo estimate.
 - **flag**: `TRUE` when `flip_rate` exceeds 1% plus `noise_floor`.
@@ -282,7 +282,7 @@ A `flag` means that single edge decisions would change, and a `harm_flag` means 
 
 First, read what was compared. The printed line gives the statistic, how many of the qualifying moves were compared (`n_ref` of `n_ent`), and the number of other variables involved (`block_lo` to `block_hi`). The approximation is built for components of up to 80 variables and is extended beyond that. A fit that uses the extension prints a separate note with the share of decisions after warmup and the largest size involved. A flag that comes with sizes far beyond 80 is a different case from a flag at ordinary sizes.
 
-Second, see whether the flag is Monte Carlo error. Raise `options(bgms.zratio_gauge_sweeps)` above its default of 2 and refit. More sweeps compare more moves, which reduces the Monte Carlo error of both statistics. A flag that remains is a measured effect. A narrower prior scale is also worth trying, because a very wide scale is the other common cause.
+Second, see whether the flag is Monte Carlo error. Raise `options(bgms.prior_normalizing_ratio_accuracy_sweeps)` above its default of 2 and refit. More sweeps compare more moves, which reduces the Monte Carlo error of both statistics. A flag that remains is a measured effect. A narrower prior scale is also worth trying, because a very wide scale is the other common cause.
 
 Then choose. You can accept the approximation, keep the graph, and treat the flagged result as provisional, for example by refitting with a narrower prior and checking that the edges remain. Or you can refit with `precision_graph_prior = "joint"`, which uses no approximation. The joint specification is a different model, in which the prior on graphs is not the edge prior. **bgms** does not make that switch for you.
 

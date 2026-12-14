@@ -259,10 +259,11 @@ default is `"hierarchical"`, under which the prior on graphs is exactly the
 edge prior. That requires a ratio of normalizing constants at every move that
 adds or removes an edge, and **bgms** approximates this ratio. After sampling,
 a few extra sweeps compare the approximation with a Monte Carlo estimate of the
-ratio. The result is stored in `fit$zratio_diag`, and a chain is flagged when
-edge decisions would change or the inclusion probabilities are shifted. `?bgm`
-describes the approximation, and the diagnostics vignette explains how to read
-the result and what to do when a chain is flagged.
+ratio. The result is stored in `fit$prior_normalizing_ratio_accuracy`, and a
+chain is flagged when edge decisions would change or the inclusion
+probabilities are shifted. `?bgm` describes the approximation, and the
+diagnostics vignette explains how to read the result and what to do when a
+chain is flagged.
 
 Missing values are handled by listwise deletion by default; `na_action =
 "impute"` integrates over them during sampling instead, for all members of the

@@ -260,8 +260,9 @@ released from this line yet.
 * The advice printed for a chain that is flagged under
   `precision_graph_prior = "hierarchical"` first states the choice: accept the
   approximation, or refit with `precision_graph_prior = "joint"`, which is a
-  different model. The advice to raise `options(bgms.zratio_gauge_sweeps)` and
-  refit, to see whether the flag is Monte Carlo error, follows it.
+  different model. The advice to raise
+  `options(bgms.prior_normalizing_ratio_accuracy_sweeps)` and refit, to see
+  whether the flag is Monte Carlo error, follows it.
   `vignette("diagnostics")` gives the same order.
 
 ## Deprecations
@@ -274,6 +275,17 @@ released from this line yet.
 * The `step_size` argument of `sample_ggm_prior()` is deprecated and ignored:
   the NUTS warmup sets its own initial step size. The returned `step_size`
   field has been removed.
+
+* `summarize_zratio_gauge()` is renamed to
+  `summarize_prior_normalizing_ratio_accuracy()`. The other names with `zratio`
+  are renamed with it: `fit$zratio_diag` is now
+  `fit$prior_normalizing_ratio_accuracy`, the argument and returned element
+  `zratio_diagnostics` of `sample_ggm_prior()` are now
+  `prior_normalizing_ratio_accuracy`, and the options
+  `bgms.zratio_gauge_sweeps` and `bgms.zratio_surface_cores` are now
+  `bgms.prior_normalizing_ratio_accuracy_sweeps` and
+  `bgms.prior_normalizing_ratio_cores`. The old names still work and are
+  deprecated.
 
 ## Documentation
 
