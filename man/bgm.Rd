@@ -187,23 +187,25 @@ sampled inclusion probability is returned per chain in
 \item{precision_graph_prior}{Character. How the precision prior composes with
 the edge prior under edge selection for continuous (GGM) data:
 \describe{
-\item{"joint"}{The un-normalised joint specification
+\item{"joint"}{The joint specification
 \eqn{p(K, \Gamma) \propto \mathrm{slab}(K) \cdot \mathrm{diag}(K)
       \cdot |K|^{\delta} \cdot \mathbf{1}\{K \in \mathcal{M}^{+}(\Gamma)\}
-      \cdot \pi(\Gamma)}. The graph marginal is \eqn{\pi(\Gamma) \cdot
-      Z(\Gamma)}; with \code{beta_bernoulli_prior()} or
-\code{sbm_prior()} the hyperparameter updates carry the
-normalizing-constant correction described under
-\code{edge_prior}. The realized edge-inclusion prior therefore
-differs from the nominal edge prior for every edge prior: at three
-variables a uniform \code{beta_bernoulli_prior(1, 1)} realizes about
-0.37, and a fixed \code{bernoulli_prior(0.5)} at \eqn{\delta = 0}
-realizes about 0.27. The correction keeps the learned inclusion
-probability coherent with the joint model; it does not restore the
-nominal prior, and with a fixed inclusion probability nothing
-absorbs the tilt. A message reports this when \code{verbose = TRUE};
-\code{\link{extract_prior_inclusion_probabilities}} returns the
-realized prior.}
+      \cdot \pi(\Gamma)}, in which \eqn{p(K \mid \Gamma)} is not divided
+by its normalizing constant. The prior on graphs is then proportional
+to \eqn{\pi(\Gamma) \cdot Z(\Gamma)} and not \eqn{\pi(\Gamma)}, so
+the prior probability that an edge is included differs from the one
+the edge prior states. With three variables it is about 0.37 under
+\code{beta_bernoulli_prior(1, 1)}, and about 0.27 under
+\code{bernoulli_prior(0.5)} at \eqn{\delta = 0}, where the edge prior
+states 0.5. With \code{beta_bernoulli_prior()} or \code{sbm_prior()}
+the updates of the hyperparameters include the correction described
+under \code{edge_prior}. That correction makes those updates correct
+for this model; it does not bring the prior inclusion probability
+back to the one the edge prior states. With \code{bernoulli_prior()}
+there are no hyperparameters to update, so no correction applies. A
+message reports this when \code{verbose = TRUE}, and
+\code{\link{extract_prior_inclusion_probabilities}()} returns the
+prior inclusion probabilities of the fit.}
 \item{"hierarchical"}{(default) The hierarchical specification
 \eqn{p(\Gamma) \, p(K \mid \Gamma)}, in which \eqn{p(K \mid \Gamma)}
 is divided by its normalizing constant \eqn{Z(\Gamma)}, so the graph
