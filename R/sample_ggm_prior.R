@@ -123,7 +123,7 @@
 #'   estimate of the ratio, and attach the result (see
 #'   \code{\link{summarize_prior_normalizing_ratio_accuracy}}). Problems are
 #'   printed when \code{verbose}. The number of extra sweeps is set by
-#'   \code{options(bgms.zratio_gauge_sweeps)}.
+#'   \code{options(bgms.prior_normalizing_ratio_accuracy_sweeps)}.
 #' @param zratio_diagnostics `r lifecycle::badge("deprecated")` Use
 #'   \code{prior_normalizing_ratio_accuracy}.
 #' @param delta Non-negative numeric, or \code{NULL} for the dimension-
@@ -360,9 +360,9 @@ sample_ggm_prior = function(
       slab = ip$interaction_prior_type
     )
     # Audit precision comes from the same place as on the deployed path
-    # (F-103): options(bgms.zratio_gauge_sweeps), resolved by
-    # zratio_gauge_sweeps(). prior_normalizing_ratio_accuracy stays the on/off
-    # switch here, so FALSE is still 0 sweeps regardless of the option.
+    # (F-103): options(bgms.prior_normalizing_ratio_accuracy_sweeps), resolved
+    # by zratio_gauge_sweeps(). prior_normalizing_ratio_accuracy stays the
+    # on/off switch here, so FALSE is still 0 sweeps regardless of the option.
     zratio = zratio_spec_list(
       zc,
       gauge_sweeps = if(isTRUE(prior_normalizing_ratio_accuracy)) {
@@ -376,9 +376,9 @@ sample_ggm_prior = function(
     # fallback is not announced, because the SBC reference must not add console
     # noise to the loop.
     # The prior chain is single-threaded, so the build gets one worker unless
-    # options(bgms.zratio_surface_cores) says otherwise. The worker count is
-    # passed explicitly because this is the one caller with no `cores` of its
-    # own to pass on. Without it, the option alone would decide.
+    # options(bgms.prior_normalizing_ratio_cores) says otherwise. The worker
+    # count is passed explicitly because this is the one caller with no `cores`
+    # of its own to pass on. Without it, the option alone would decide.
     zratio = zratio_attach_surface(
       zratio, zc, p,
       cores = zratio_surface_build_cores(fit_cores = 1L)

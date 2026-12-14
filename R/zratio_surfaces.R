@@ -542,20 +542,38 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   surf
 }
 
+# Value of an option that was renamed. The new name is read first. When only
+# the old name is set, its value is used with a deprecation warning.
+renamed_option = function(new, old, default) {
+  value = getOption(new)
+  if(is.null(value) && !is.null(getOption(old))) {
+    lifecycle::deprecate_warn(
+      "0.2.0.1", I(paste0("The option `", old, "`")),
+      I(paste0("the option `", new, "`")),
+      user_env = globalenv()
+    )
+    value = getOption(old)
+  }
+  if(is.null(value)) default else value
+}
+
 # Parallelism for the one-time surface build. Anchors self-seed per job, so the
 # result is independent of the core count; only the wall time changes. Defaults
 # to the fit's own `cores`: the build runs before the chains launch, so those
-# cores are idle during exactly this window. options(bgms.zratio_surface_cores)
-# overrides. Unix parallelizes by forking; Windows by a socket cluster on large
-# builds (small ones run serially there -- see zratio_build_surfaces).
+# cores are idle during exactly this window.
+# options(bgms.prior_normalizing_ratio_cores) overrides. Unix parallelizes by
+# forking; Windows by a socket cluster on large builds (small ones run serially
+# there -- see zratio_build_surfaces).
 zratio_surface_build_cores = function(fit_cores) {
   # No default: every call site states the width it means, so a build cannot
   # end up at the option's value because nobody said anything.
   fallback = suppressWarnings(as.integer(fit_cores))
   if(length(fallback) != 1L || is.na(fallback) || fallback < 1L) fallback = 1L
-  cores = suppressWarnings(as.integer(
-    getOption("bgms.zratio_surface_cores", fallback)
-  ))
+  cores = renamed_option(
+    "bgms.prior_normalizing_ratio_cores", "bgms.zratio_surface_cores",
+    fallback
+  )
+  cores = suppressWarnings(as.integer(cores))
   if(length(cores) != 1L || is.na(cores) || cores < 1L) cores = 1L
   normalize_parallel_cores(cores)
 }
@@ -667,16 +685,21 @@ zratio_attach_surface = function(zratio, zc, size, cores, verbose = FALSE) {
 }
 
 # Number of in-chain trust-gauge assessment sweeps. The gauge is a post-sampling
-# diagnostic (chain_runner.cpp) and runs by default; options(bgms.zratio_gauge_
-# sweeps = 0L) is the off switch. Its cost is fixed per chain (two sweeps, each
-# referencing a capped number of edge moves), so it does not scale with iter:
+# diagnostic (chain_runner.cpp) and runs by default;
+# options(bgms.prior_normalizing_ratio_accuracy_sweeps = 0L) is the off switch.
+# Its cost is fixed per chain (two sweeps, each referencing a capped number of
+# edge moves), so it does not scale with iter:
 # nothing on a sparse posterior, where no mediating block is non-trivial and the
 # ratio is exact, and seconds on a dense large-q one. sample_ggm_prior() reads
 # the same option (its prior_normalizing_ratio_accuracy argument is the on/off
 # switch, not the precision), so the prior chain and the deployed path audit
 # alike.
 zratio_gauge_sweeps = function() {
-  n = suppressWarnings(as.integer(getOption("bgms.zratio_gauge_sweeps", 2L)))
+  n = renamed_option(
+    "bgms.prior_normalizing_ratio_accuracy_sweeps", "bgms.zratio_gauge_sweeps",
+    2L
+  )
+  n = suppressWarnings(as.integer(n))
   if(length(n) != 1L || is.na(n) || n < 0L) n = 0L
   n
 }

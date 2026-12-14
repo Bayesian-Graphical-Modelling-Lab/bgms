@@ -190,7 +190,7 @@ test_that("the vacuity message follows bgms.verbose", {
 test_that("the hierarchical spec accepts a gamma-shape diagonal", {
   skip_on_cran()
   # The trust gauge is opt-in (off by default); enable it to check attachment.
-  withr::local_options(bgms.zratio_gauge_sweeps = 2L)
+  withr::local_options(bgms.prior_normalizing_ratio_accuracy_sweeps = 2L)
   Y = hier_test_data(q = 8)
   fit = bgm(
     x = Y, variable_type = "continuous",
@@ -249,7 +249,7 @@ test_that("the hierarchical spec runs at the smallest analyses", {
 test_that("the hierarchical spec accepts a Cauchy slab on every update method", {
   skip_on_cran()
   skip_unless_slow()
-  withr::local_options(bgms.zratio_gauge_sweeps = 2L)
+  withr::local_options(bgms.prior_normalizing_ratio_accuracy_sweeps = 2L)
   Y = hier_test_data(q = 8)
   for(method in c("nuts", "adaptive-metropolis", "gibbs")) {
     fit = bgm(
@@ -274,7 +274,7 @@ test_that("the hierarchical spec accepts a Cauchy slab on every update method", 
 test_that("bgm fits the hierarchical spec and attaches the trust gauge", {
   skip_on_cran()
   skip_unless_slow()
-  withr::local_options(bgms.zratio_gauge_sweeps = 2L)
+  withr::local_options(bgms.prior_normalizing_ratio_accuracy_sweeps = 2L)
   Y = hier_test_data(q = 12)
   fit = bgm(
     x = Y, variable_type = "continuous",
@@ -300,8 +300,8 @@ test_that("bgm fits the hierarchical spec and attaches the trust gauge", {
 
 test_that("the trust gauge runs by default on the hierarchical path", {
   skip_on_cran()
-  # Default (no bgms.zratio_gauge_sweeps option): the post-sampling diagnostic
-  # runs and its summary is attached.
+  # Default (no bgms.prior_normalizing_ratio_accuracy_sweeps option): the
+  # post-sampling diagnostic runs and its summary is attached.
   Y = hier_test_data(q = 8)
   fit_args = list(
     x = Y, variable_type = "continuous",
@@ -318,7 +318,7 @@ test_that("the trust gauge runs by default on the hierarchical path", {
   expect_equal(nrow(fit@prior_normalizing_ratio_accuracy$per_chain), 1L)
 
   # The option remains the off switch.
-  withr::local_options(bgms.zratio_gauge_sweeps = 0L)
+  withr::local_options(bgms.prior_normalizing_ratio_accuracy_sweeps = 0L)
   expect_null(do.call(bgm, fit_args)@prior_normalizing_ratio_accuracy)
 })
 
@@ -389,7 +389,7 @@ test_that("bgm keeps the ordinal default fit silent about the spec", {
 test_that("mixed data supports the hierarchical spec on the continuous block", {
   skip_on_cran()
   skip_unless_slow()
-  withr::local_options(bgms.zratio_gauge_sweeps = 2L)
+  withr::local_options(bgms.prior_normalizing_ratio_accuracy_sweeps = 2L)
   set.seed(9)
   n = 60
   X = cbind(

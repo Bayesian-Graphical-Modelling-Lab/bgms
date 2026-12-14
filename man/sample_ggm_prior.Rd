@@ -120,7 +120,7 @@ the approximation is compared with the one computed with a Monte Carlo
 estimate of the ratio, and attach the result (see
 \code{\link{summarize_prior_normalizing_ratio_accuracy}}). Problems are
 printed when \code{verbose}. The number of extra sweeps is set by
-\code{options(bgms.zratio_gauge_sweeps)}.}
+\code{options(bgms.prior_normalizing_ratio_accuracy_sweeps)}.}
 
 \item{zratio_diagnostics}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use
 \code{prior_normalizing_ratio_accuracy}.}

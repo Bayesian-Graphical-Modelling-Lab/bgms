@@ -221,9 +221,9 @@ estimate of the ratio. The stored draws are not changed. The
 result is returned as \code{fit$prior_normalizing_ratio_accuracy}
 (see \code{\link{summarize_prior_normalizing_ratio_accuracy}}), and
 a flagged chain is reported with the other sampler warnings.
-\code{options(bgms.zratio_gauge_sweeps = 0L)} turns the extra sweeps
-off, and \code{fit$prior_normalizing_ratio_accuracy} is then
-\code{NULL}.
+\code{options(bgms.prior_normalizing_ratio_accuracy_sweeps = 0L)}
+turns the extra sweeps off, and
+\code{fit$prior_normalizing_ratio_accuracy} is then \code{NULL}.
 Requires a \code{normal_prior()} or \code{cauchy_prior()} interaction
 prior. On mixed data only the edges between two continuous variables
 are affected.}

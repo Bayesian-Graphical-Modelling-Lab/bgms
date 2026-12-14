@@ -334,8 +334,9 @@ build_output_bgm = function(spec, raw) {
   )
 
   # --- Z-ratio trust gauge (hierarchical graph-prior spec) ----------------------
-  # The gauge is on by default. options(bgms.zratio_gauge_sweeps = 0) switches
-  # it off, and the chains then carry no gauge output.
+  # The gauge is on by default.
+  # options(bgms.prior_normalizing_ratio_accuracy_sweeps = 0) switches it off,
+  # and the chains then carry no gauge output.
   if(!is.null(zratio_chains) && zratio_gauge_present(zratio_chains)) {
     # The harm channel takes the per-chain edge-inclusion probabilities from
     # the normalized chains and the edge prior from the spec.

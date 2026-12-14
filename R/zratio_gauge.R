@@ -135,7 +135,8 @@ summarize_prior_normalizing_ratio_accuracy = function(
       "The chain outputs hold no comparison of the approximation of the ",
       "ratio of normalizing constants with a Monte Carlo estimate. That ",
       "comparison is made only under the hierarchical prior specification ",
-      "and when options(bgms.zratio_gauge_sweeps) is above 0."
+      "and when options(bgms.prior_normalizing_ratio_accuracy_sweeps) is ",
+      "above 0."
     )
   }
   rows = lapply(keep, function(c_idx) {
@@ -293,8 +294,9 @@ summarize_prior_normalizing_ratio_accuracy = function(
       "  precision_graph_prior = \"joint\". The joint setting uses no\n",
       "  approximation, but it is a different model, in which the prior on\n",
       "  graphs is not the edge prior. To see first whether the flag is Monte\n",
-      "  Carlo error, raise options(bgms.zratio_gauge_sweeps) and refit, so\n",
-      "  that more moves are compared.\n",
+      "  Carlo error, raise ",
+      "options(bgms.prior_normalizing_ratio_accuracy_sweeps)\n",
+      "  and refit, so that more moves are compared.\n",
       sep = ""
     )
   }
@@ -336,7 +338,8 @@ summarize_zratio_gauge = function(chains, threshold = 0.01, verbose = TRUE,
 
 # TRUE if any chain carries recorded trust-gauge output, i.e. the in-chain gauge
 # actually ran. Lets callers skip the summary (which errors on empty input) when
-# the gauge is disabled (options(bgms.zratio_gauge_sweeps = 0)).
+# the gauge is disabled
+# (options(bgms.prior_normalizing_ratio_accuracy_sweeps = 0)).
 zratio_gauge_present = function(chains) {
   isTRUE(any(vapply(
     chains,

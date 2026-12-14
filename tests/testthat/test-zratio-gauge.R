@@ -186,7 +186,9 @@ test_that("a flagged chain prints the choice before the advice to compare more m
   expect_match(txt, "it is a different model")
   expect_match(txt, "graphs is not the edge prior")
   # The advice to compare more moves comes after it.
-  expect_match(txt, "raise options\\(bgms.zratio_gauge_sweeps\\)")
+  expect_match(
+    txt, "raise options\\(bgms.prior_normalizing_ratio_accuracy_sweeps\\)"
+  )
   expect_lt(
     regexpr("50 of 9,900 moves compared", txt, fixed = TRUE),
     regexpr("The choice is to accept", txt, fixed = TRUE)
@@ -398,7 +400,9 @@ test_that("a mixed hierarchical fit reports harm, not NA (F-022)", {
   # every mixed fit -- the gauge's second channel was dead on that path. The
   # fixture is dense-leaning and evidence-free on the continuous block so the
   # audit stream is non-empty in a couple of seconds.
-  withr::local_options(bgms.zratio_gauge_sweeps = 2L, bgms.verbose = FALSE)
+  withr::local_options(
+    bgms.prior_normalizing_ratio_accuracy_sweeps = 2L, bgms.verbose = FALSE
+  )
   set.seed(11)
   n = 50
   x = cbind(
@@ -487,8 +491,9 @@ test_that("the harm pool can be wider than the audited block", {
 test_that("the prior sampler resolves gauge sweeps from the option (F-103)", {
   skip_on_cran()
   # sample_ggm_prior() hardwired 2 sweeps while the deployed path resolved
-  # options(bgms.zratio_gauge_sweeps) through zratio_gauge_sweeps(). The two
-  # now share one resolution, so an audit measured on the prior chain describes
+  # options(bgms.prior_normalizing_ratio_accuracy_sweeps) through
+  # zratio_gauge_sweeps(). The two now share one resolution, so an audit
+  # measured on the prior chain describes
   # the audit a deployed fit performs. prior_normalizing_ratio_accuracy stays
   # the on/off switch: it is not the precision.
   prior_fit = function(...) {
@@ -501,7 +506,7 @@ test_that("the prior sampler resolves gauge sweeps from the option (F-103)", {
     )
   }
   n_ref_at = function(sweeps) {
-    withr::local_options(bgms.zratio_gauge_sweeps = sweeps)
+    withr::local_options(bgms.prior_normalizing_ratio_accuracy_sweeps = sweeps)
     f = prior_fit(prior_normalizing_ratio_accuracy = TRUE)
     f$prior_normalizing_ratio_accuracy$per_chain$n_ref
   }
@@ -513,7 +518,7 @@ test_that("the prior sampler resolves gauge sweeps from the option (F-103)", {
   expect_equal(n_ref_at(6L), 6L * n_ref_at(1L))
 
   # The on/off switch still wins over the option.
-  withr::local_options(bgms.zratio_gauge_sweeps = 6L)
+  withr::local_options(bgms.prior_normalizing_ratio_accuracy_sweeps = 6L)
   off = prior_fit(prior_normalizing_ratio_accuracy = FALSE)
   expect_null(off$prior_normalizing_ratio_accuracy)
 })
