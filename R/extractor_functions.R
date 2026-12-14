@@ -1194,16 +1194,8 @@ extract_group_params.bgmCompare = function(bgms_object) {
 
   pairwise_mat = matrix(mean_pair, nrow = num_pair, ncol = num_groups, byrow = FALSE)
 
-  # row names in sampler row order (upper-tri i<j)
-  pair_names = character()
-  if(num_variables >= 2L) {
-    for(i in 1L:(num_variables - 1L)) {
-      for(j in (i + 1L):num_variables) {
-        pair_names = c(pair_names, paste0(var_names[i], "-", var_names[j]))
-      }
-    }
-  }
-  rownames(pairwise_mat) = pair_names
+  # Row names in sampler order. variable_pair_names() is in build_output.R.
+  rownames(pairwise_mat) = variable_pair_names(var_names)
   colnames(pairwise_mat) = c("baseline", paste0("diff", seq_len(num_groups - 1L)))
 
   # group-specific pairwise effects
@@ -1237,8 +1229,6 @@ extract_group_params.bgmCompare = function(bgms_object) {
 #   group1 = baseline + diff, group2 = baseline - diff
 .extract_group_params_legacy = function(bgms_object, arguments) {
   var_names = arguments$data_columnnames
-  # Handle legacy field name (no_variables -> num_variables in 0.1.6.0)
-  num_variables = as.integer(arguments$num_variables %||% arguments$no_variables)
 
   # v0.1.4 format: baseline interactions and differences are separate
   # $interactions: [iter x n_pairs] baseline pairwise effects
@@ -1268,16 +1258,8 @@ extract_group_params.bgmCompare = function(bgms_object) {
     )
     colnames(pairwise_effects_groups) = c("group1", "group2")
 
-    # Row names for pairs
-    pair_names = character()
-    if(num_variables >= 2L) {
-      for(i in 1L:(num_variables - 1L)) {
-        for(j in (i + 1L):num_variables) {
-          pair_names = c(pair_names, paste0(var_names[i], "-", var_names[j]))
-        }
-      }
-    }
-    rownames(pairwise_effects_groups) = pair_names
+    # variable_pair_names() is in build_output.R.
+    rownames(pairwise_effects_groups) = variable_pair_names(var_names)
 
     return(list(
       main_effects_groups = main_effects_groups,
@@ -1303,16 +1285,8 @@ extract_group_params.bgmCompare = function(bgms_object) {
   )
   colnames(pairwise_effects_groups) = c("group1", "group2")
 
-  # Row names for pairs
-  pair_names = character()
-  if(num_variables >= 2L) {
-    for(i in 1L:(num_variables - 1L)) {
-      for(j in (i + 1L):num_variables) {
-        pair_names = c(pair_names, paste0(var_names[i], "-", var_names[j]))
-      }
-    }
-  }
-  rownames(pairwise_effects_groups) = pair_names
+  # variable_pair_names() is in build_output.R.
+  rownames(pairwise_effects_groups) = variable_pair_names(var_names)
 
   return(list(
     main_effects_groups = main_effects_groups,

@@ -722,6 +722,6 @@ bgm = function(
   )
 
   raw = run_sampler(spec)
-  output = build_output(spec, raw)
+  output = build_output_bgm(spec, raw)
   return(output)
 }

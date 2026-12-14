@@ -105,7 +105,7 @@ bgms_class = new_class("bgms",
 # s3_list_to_bgms
 # ------------------------------------------------------------------
 # Converts an S3 list-based bgms fit (built incrementally in
-# build_output_bgm / build_output_mixed_mrf) to the S7 bgms_class.
+# build_output_bgm) to the S7 bgms_class.
 #
 # @param results  A named list with class "bgms".
 #

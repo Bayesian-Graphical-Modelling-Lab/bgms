@@ -142,7 +142,11 @@ refit_at_scale = function(fit, scale, warm_state, warmup, iter, seed,
   }
 
   raw = run_sampler(spec)
-  build_output(spec, raw)
+  if(spec$model_type == "compare") {
+    build_output_compare(spec, raw)
+  } else {
+    build_output_bgm(spec, raw)
+  }
 }
 
 

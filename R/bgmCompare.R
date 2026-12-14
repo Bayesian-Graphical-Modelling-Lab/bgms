@@ -546,7 +546,7 @@ bgmCompare = function(
   )
 
   raw = run_sampler(spec)
-  output = build_output(spec, raw)
+  output = build_output_compare(spec, raw)
 
   return(output)
 }
