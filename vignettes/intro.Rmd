@@ -35,8 +35,8 @@ edge is present. The reporting convention assigns each pair one of three
 verdicts: evidence of presence, evidence of absence, or inconclusive. The
 `verdicts()` function reports these classifications.
 
-This vignette is the front door: enough to run an analysis and read what comes
-back, and no more. The inclusion Bayes factor and its three-state interpretation
+This vignette shows how to run an analysis and how to read the result. The
+inclusion Bayes factor and its three-state interpretation
 are developed in @HuthEtAl_2023 and @SekulovskiEtAl_2023. Extended teaching
 material, including model background, Markov Chain Monte Carlo (MCMC) output,
 and worked analyses, is available on the package website,
@@ -59,8 +59,8 @@ argument.
   special case and are handled here.
 - `"blume-capel"` fits the **Blume--Capel** model, which replaces a variable's
   free thresholds with a linear and a quadratic term around a
-  `baseline_category`. It is the economical choice when a variable has many
-  categories.
+  `baseline_category`. It uses fewer parameters, which helps when a variable
+  has many categories.
 - `"continuous"` fits the **Gaussian graphical model**: the pairwise parameters
   are read off the precision matrix, and an edge is a non-zero partial
   association.
@@ -68,9 +68,8 @@ argument.
   both discrete and `"continuous"` entries fits the **mixed Markov random
   field**, which carries discrete and continuous variables in one graph.
 
-These are members of one family rather than separate modelling frameworks, and
-everything downstream -- edge selection, the summaries, the verdicts, the
-plots -- is the same whichever member is fitted.
+These are members of one family, and edge selection, the summaries, the
+verdicts and the plots are the same whichever member is fitted.
 
 # A worked example
 
@@ -101,9 +100,8 @@ else about it differs.
 
 ## What the fit contains
 
-`summary()` prints the posterior in three blocks, each with its own Monte Carlo
-diagnostics beside the estimates, so the numbers and the question of whether to
-trust them are never in separate places.
+`summary()` prints the posterior in three blocks, each with its Monte Carlo
+diagnostics beside the estimates.
 
 ```{r}
 summary(fit)
@@ -119,9 +117,8 @@ The diagnostics vignette explains how to read them, including why the usual
 A pairwise interaction is on the *association* scale: it is the coefficient
 `omega` that enters every conditional distribution as `2 * omega * x`, which
 for an ordinal model makes it half the log odds ratio between adjacent response
-categories. This changed in 0.2.0.0 -- earlier versions stored twice this
-number -- so a value taken from a 0.1.6.3 run is not comparable without the
-factor of two. `summary(fit)$pairwise` and its siblings return each block in
+categories. Versions before 0.2.0.0 stored twice this number, so a value from
+a 0.1.6.3 run has to be halved before it is compared. `summary(fit)$pairwise` and its siblings return each block in
 full, and `coef(fit)` returns the posterior means on their own.
 
 ## Which edges the evidence settles
@@ -144,36 +141,35 @@ and the log scale stays finite where the Bayes factor itself would overflow.
 `extract_inclusion_bf()` returns the Bayes factors themselves, or their natural
 logarithms with `log = TRUE`.
 
-The `fragile` column is the part that cannot be read off the Bayes factor.
-A verdict is fragile when a threshold sits within two standard errors of the
-estimated evidence, which is the regime in which Monte Carlo noise, rather than
-the data, decides the answer. A fragile verdict is not a wrong verdict; it is
-one the run was too short to settle, and the remedy is more iterations. The
+The `fragile` column cannot be read off the Bayes factor. A verdict is fragile
+when a threshold lies within two standard errors of the estimated log Bayes
+factor, so that Monte Carlo error could change the verdict. A fragile verdict
+is not necessarily wrong, and more iterations may help resolve it. The
 known-truth calibration study behind the flag is described in `?verdicts`.
 
 ## The edge evidence plot
 
 `plot()` draws the three verdicts as three panels on one shared layout: the
 pairs the data support, the pairs the data rule out, and the pairs the data
-cannot decide. A single drawing of the graph would have to collapse the last
-two into the same blank.
+cannot decide. In a single drawing of the graph the last two would both show
+as a missing edge.
 
 ```{r, fig.width = 12, fig.height = 4.5, out.width = "100%"}
 plot(fit)
 ```
 
 Each panel is titled with what it holds, how many pairs are in it, and the rule
-that put them there. Only the first panel is weighted -- line width is the
-posterior mean association and colour carries its sign -- because that is where
-the effect sizes are; the other two are drawn at uniform width, since for those
-pairs the classification *is* the result. The layout is computed once from all
-pairs, so a node sits in the same place in every panel. The threshold is the
-one `verdicts()` uses, so the figure and the table cannot say different things.
+that put them there. Only the first panel is weighted. There, line width is the
+posterior mean association and colour is its sign. The other two are drawn at
+uniform width, because for those pairs the classification is the result. The
+layout is computed once from all pairs, so a node sits in the same place in
+every panel. The threshold is the one `verdicts()` uses, so the figure and the
+table agree.
 
-Three panels side by side want a wide device: open one at roughly
-`width = 13, height = 5` before plotting, or the labels crowd. Drawing needs
+Three panels side by side need a wide device. Open one at roughly
+`width = 13, height = 5` before plotting, or the labels overlap. Drawing needs
 the **qgraph** package, which **bgms** suggests rather than depends on; without
-it `plot()` stops and points at `verdicts()` for the same information as a
+it `plot()` stops and points to `verdicts()` for the same information as a
 table. `plot(fit, type = "centrality")` draws posterior strength centrality
 instead, and `plot_edge_posterior()` opens a single pair, showing how its
 posterior mass divides between the edge being absent and the edge being
@@ -211,21 +207,19 @@ The defaults `bgm()` runs at are:
 | `precision_scale_prior` | `exponential_prior(eta = 1)` | precision diagonal (continuous and mixed models) |
 | `edge_prior` | `bernoulli_prior(0.5)` | edge inclusion |
 
-`bgmCompare()` prices its baseline pairwise interactions with the same
-`normal_prior(scale = 1)`, so the two entry points no longer ship different
-priors under one name; its group differences are priced separately, by
+`bgmCompare()` uses the same `normal_prior(scale = 1)` for its baseline
+pairwise interactions. The prior on its group differences is set separately, by
 `difference_family` (`"Normal"` by default) and `difference_scale`.
 
-Two consequences are worth stating plainly. The default slab is Normal, where
-0.1.6.3 used a Cauchy at scale 2.5, and the two are different models;
-`interaction_prior = cauchy_prior(scale = 2.5)` restores the old one, on the
-new coordinate. And because the edge prior defaults to a fifty-fifty
-`bernoulli_prior(0.5)`, the inclusion Bayes factor is exactly the posterior
+The default slab is Normal, where 0.1.6.3 used a Cauchy at scale 2.5, and the
+two are different models. `interaction_prior = cauchy_prior(scale = 2.5)` gives
+the old prior, on the association scale. Because the edge prior defaults to
+`bernoulli_prior(0.5)`, the inclusion Bayes factor equals the posterior
 inclusion odds, which is why the `pip` and `log_bf` columns of `verdicts()`
-track each other so closely.
+follow each other closely.
 
-The old scalar arguments -- `pairwise_scale`, `inclusion_probability`,
-`beta_bernoulli_alpha` and the rest -- still work, but they warn and are
+The old scalar arguments (`pairwise_scale`, `inclusion_probability`,
+`beta_bernoulli_alpha` and the rest) still work, but they warn and are
 translated into the corresponding object. Note that `pairwise_scale = s` means
 `cauchy_prior(scale = s)`, preserving the family it had in 0.1.6.3, so a
 deprecated call is not the same model as a call at the new default.
@@ -253,22 +247,22 @@ verdicts(fit_ggm)
 ```
 
 The pairwise effects of a Gaussian graphical model are unstandardized partial
-associations, on the same association scale as everywhere else -- half the
-off-diagonal precision entry, `-0.5 * K_ij`. They are not partial correlations.
+associations, on the same association scale as everywhere else, namely half
+the off-diagonal precision entry, `-0.5 * K_ij`. They are not partial correlations.
 `extract_partial_correlations()` converts them, and `extract_precision()`
 returns the precision matrix itself. A mixed fit reports the same quantities
 for its continuous block.
 
 One default is specific to continuous data. `precision_graph_prior` chooses how
-the prior on the precision matrix composes with the prior on the graph, and it
-defaults to `"hierarchical"`, under which the graph marginal is exactly the
-edge prior that was asked for. Obtaining that requires a normalizing constant
-at every edge move, which **bgms** approximates rather than computes exactly; a
-trust gauge then audits the approximation against the exact calculation after
-sampling, stores the audit in `fit$zratio_diag`, and warns when the shortcut is
-changing edge decisions or leaning the inclusion probabilities. `?bgm`
-documents the approximation and its measured accuracy, and the diagnostics
-vignette explains how to read the gauge and what to do about a flag.
+the prior on the precision matrix is combined with the prior on the graph. Its
+default is `"hierarchical"`, under which the prior on graphs is exactly the
+edge prior. That requires a ratio of normalizing constants at every move that
+adds or removes an edge, and **bgms** approximates this ratio. After sampling,
+a few extra sweeps compare the approximation with a Monte Carlo estimate of the
+ratio. The result is stored in `fit$zratio_diag`, and a chain is flagged when
+edge decisions would change or the inclusion probabilities are shifted. `?bgm`
+describes the approximation, and the diagnostics vignette explains how to read
+the result and what to do when a chain is flagged.
 
 Missing values are handled by listwise deletion by default; `na_action =
 "impute"` integrates over them during sampling instead, for all members of the
@@ -292,22 +286,22 @@ plot(fit_compare)
 
 `verdicts()` and `plot()` mean the same things here as above, with presence
 reading as "the groups differ on this pair" and absence as evidence that they
-do not -- a conclusion a group comparison can otherwise rarely state. One
-caveat belongs on the front door: difference verdicts are priced by
-`difference_scale`, whose calibration under the association-scale
-parameterization is still under study, so a difference verdict close to a
-threshold should be read as scale-contingent. The *Model Comparison* vignette
+do not, a conclusion that a group comparison can otherwise rarely state. One
+caveat applies. Difference verdicts depend on `difference_scale`, whose
+calibration under the association-scale parameterization is still under study,
+so a difference verdict close to a threshold may change with that scale. The *Model Comparison* vignette
 works through a full example.
 
 # Where to go next
 
-- *Checking your fitted model* -- `verdicts()` in depth, `calibration_check()`,
+- *Checking your fitted model*: `verdicts()` in depth, `calibration_check()`,
   and building a posterior predictive display on `simulate()`.
-- *Diagnostics and Spike-and-Slab Summaries* -- R-hat, effective sample size,
-  the NUTS diagnostics, and the hierarchical prior trust gauge.
-- *Checking Prior Sensitivity* -- whether the verdicts depend on the slab
+- *Diagnostics and Spike-and-Slab Summaries*: R-hat, effective sample size,
+  the NUTS diagnostics, and the accuracy of the hierarchical prior
+  approximation.
+- *Checking Prior Sensitivity*: whether the verdicts depend on the slab
   scale.
-- *Model Comparison with bgmCompare* -- group differences on real data.
+- *Model Comparison with bgmCompare*: group differences on real data.
 - The **easybgm** package builds on **bgms** fits and offers a wider set of
   summary and plotting workflows around them.
 - `NEWS.md` lists what changed in 0.2.0.0, including the change of scale for

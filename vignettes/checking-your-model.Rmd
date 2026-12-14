@@ -30,8 +30,9 @@ whether the conditional prediction for each variable is calibrated, which
 reproduced, which you check by building a display on `simulate()`.
 
 This vignette works through all of them on the Wenchuan data. The convergence
-diagnostics -- R-hat, effective sample size, the trust gauge -- are a separate
-matter and live in the diagnostics vignette.
+diagnostics -- R-hat, effective sample size, the accuracy of the hierarchical
+prior approximation -- are a separate matter and live in the diagnostics
+vignette.
 
 ```{r, eval=FALSE}
 library(bgms)
@@ -240,7 +241,8 @@ understating the dependence among them.
 # Next steps
 
 - The diagnostics vignette covers convergence: R-hat, effective sample size,
-  the NUTS diagnostics, and the hierarchical prior trust gauge.
+  the NUTS diagnostics, and the accuracy of the hierarchical prior
+  approximation.
 - `prior_sensitivity_check()` reports whether a verdict depends on the prior
   rather than on the run length, which is the other way a verdict can be
   unstable.
