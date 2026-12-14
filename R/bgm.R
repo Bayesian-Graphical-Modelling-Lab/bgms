@@ -192,71 +192,28 @@
 #'       \code{\link{extract_prior_inclusion_probabilities}} returns the
 #'       realized prior.}
 #'     \item{"hierarchical"}{(default) The hierarchical specification
-#'       \eqn{p(\Gamma) \, p(K \mid \Gamma)} with \eqn{p(K \mid \Gamma)}
-#'       normalized per graph, so the graph marginal is exactly the edge
-#'       prior \eqn{\pi(\Gamma)}. Each edge move evaluates the normalizer
-#'       ratio with a fast local approximation: a theta-independent
-#'       absolute-moment surface built once at the start of the analysis from
-#'       block-Gibbs anchors on components of up to 80 variables. Within that
-#'       anchored range the surface tracks a block-Gibbs reference to about
-#'       0.003 nats. It is scored against that reference at five
-#'       \code{gamma_prior()} diagonal shapes -- 0.5, 1, 2, 3 and 5 -- and
-#'       deploys on the range those points span up to shape 10, with the
-#'       interior interpolated rather than measured. At shape 10 the guarantee
-#'       is of a different kind: the diagonal has concentrated far enough that
-#'       the whole mediated correction is bounded by 0.00028 nats over the
-#'       scored blocks at a standardized rate (\code{eta}) of 2 or below, so
-#'       there is little left to approximate rather than a tight approximation
-#'       of something large. That bound is set at the top of the scored rate
-#'       range, since the correction grows with the rate, and does not extend
-#'       above it. Above shape 10 that bound is what the fit deploys: the
-#'       mediating correction is switched off and every edge is served the
-#'       isolated-edge ratio, which is exact for an edge with no mediating
-#'       structure, so the whole error is the mediation it drops -- at most
-#'       0.00028 nats, measured at shapes 12, 15 and 20. The alternative there
-#'       is not a coarser correction but a broken one: the additive kernel
-#'       returns zero on a large common-neighbour block and discards the whole
-#'       ratio. A shape below 0.5 keeps that additive kernel, and shares its
-#'       limitation: on a fully connected common-neighbour block the additive
-#'       ratio collapses to zero above a size that depends on the cell and on
-#'       \code{delta}, measured between about 12 and 32 variables. Because
-#'       \code{delta} defaults to \eqn{0.5 \log p}, small models are not
-#'       exposed at all -- the largest possible block sits below the boundary --
-#'       and the collapse becomes reachable from roughly 20 to 30 variables
-#'       upward. A fit reports it (\code{n_collapsed}). A mediating block beyond
-#'       the anchored size range is predicted by continuing
-#'       the surface along its own boundary slope, measured at blocks of 90 to
-#'       150 variables at a median of 0.0006 nats and at most 0.0011 for
-#'       common-neighbour blocks, and a median of 0.0043 and at most 0.0060 for
-#'       bipartite ones: bounded and far tighter than the
-#'       alternatives, but outside the in-range figure, and reported by a note
-#'       when a fit relies on it. A fit reaches that regime only with a dense
-#'       posterior on many variables; sparse graphs never do. A trust gauge audits the approximation after
-#'       sampling on two channels: the rate at which the chain's edge
-#'       decisions would differ under the exact calculation, and the projected
-#'       distortion of the inclusion probabilities from the measured error
-#'       under the edge prior's feedback
-#'       (\code{\link{summarize_zratio_gauge}}). The summary is returned as
-#'       \code{fit$zratio_diag} and issues print like other sampler warnings.
-#'       The gauge runs by default; \code{options(bgms.zratio_gauge_sweeps =
-#'       0L)} turns it off, and \code{fit$zratio_diag} is then \code{NULL}.
-#'       Its cost is fixed per chain rather than proportional to \code{iter}:
-#'       zero on a sparse posterior, where no mediating block is non-trivial
-#'       and the ratio is exact, and about 5-10 seconds per chain on a dense
-#'       posterior at 100-200 variables. That is negligible on a
-#'       production-length fit and noticeable on a short exploratory one,
-#'       which is what the off switch is for.
+#'       \eqn{p(\Gamma) \, p(K \mid \Gamma)}, in which \eqn{p(K \mid \Gamma)}
+#'       is divided by its normalizing constant \eqn{Z(\Gamma)}, so the graph
+#'       marginal is exactly the edge prior \eqn{\pi(\Gamma)}. A move that
+#'       adds or removes an edge needs the ratio of the normalizing constants
+#'       of the two graphs. This ratio is approximated, and the approximation
+#'       is built once at the start of the fit. In checks it differed from an
+#'       MCMC reference by about 0.003 on the log scale.
+#'       The approximation was checked for \code{gamma_prior()} shapes from
+#'       0.5 to 10. For a shape outside that range the fit uses another
+#'       calculation and, when \code{verbose = TRUE}, prints a message that
+#'       says which one.
+#'       After sampling, each chain redoes some of its edge decisions with the
+#'       exact calculation. The result is returned as \code{fit$zratio_diag}
+#'       (see \code{\link{summarize_zratio_gauge}}), and a flagged chain is
+#'       reported with the other sampler warnings.
+#'       \code{options(bgms.zratio_gauge_sweeps = 0L)} turns this check off,
+#'       and \code{fit$zratio_diag} is then \code{NULL}.
 #'       Requires a \code{normal_prior()} or \code{cauchy_prior()} interaction
-#'       prior; a \code{beta_prime_prior()} slab is rejected. On mixed data the
-#'       normalizer lives on the continuous block \eqn{K_{yy}}, so the
-#'       ratio of normalizing constants enters the continuous-continuous edge
-#'       moves only, with the mediating-block counts read off the continuous
-#'       subgraph; discrete and cross edges are unchanged.}
+#'       prior. On mixed data only the edges between two continuous variables
+#'       are affected.}
 #'   }
-#'   Default: \code{"hierarchical"}, so a continuous fit targets the nominal
-#'   edge prior out of the box and pays for the approximation and its trust
-#'   gauge; \code{"joint"} is the un-approximated alternative and remains
-#'   fully supported.
+#'   Default: \code{"hierarchical"}. \code{"joint"} uses no approximation.
 #'
 #'   The two specifications differ only in how \eqn{p(K \mid \Gamma)} is
 #'   normalized across graphs, so they differ only where the sampler moves
@@ -265,9 +222,8 @@
 #'   \itemize{
 #'     \item With \code{edge_selection = FALSE} the graph is fixed, there is
 #'       nothing to normalize across, and the two specifications coincide
-#'       exactly. The correction surface and the trust gauge are skipped, so
-#'       the fit does not pay to build them, and \code{fit$zratio_diag} is
-#'       \code{NULL}.
+#'       exactly. The approximation is not built, the check does not run,
+#'       and \code{fit$zratio_diag} is \code{NULL}.
 #'     \item With no continuous precision block — an ordinal model, or mixed
 #'       data with fewer than two continuous variables — there is no \eqn{K}
 #'       for the argument to refer to. A message reports this when the
