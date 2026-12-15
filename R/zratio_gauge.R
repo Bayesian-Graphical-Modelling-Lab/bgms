@@ -405,18 +405,6 @@ accuracy_field_names = function(x, deprecated) {
   x
 }
 
-# TRUE if any chain carries recorded trust-gauge output, i.e. the in-chain gauge
-# actually ran. Lets callers skip the summary (which errors on empty input) when
-# the gauge is disabled
-# (options(bgms.prior_normalizing_ratio_accuracy_sweeps = 0)).
-zratio_gauge_present = function(chains) {
-  isTRUE(any(vapply(
-    chains,
-    function(ch) !is.null(ch$zratio) && !is.null(ch$zratio$gauge),
-    logical(1)
-  )))
-}
-
 # One per-chain Z-ratio counter, read defensively: chain output that predates a
 # counter reports it as absent rather than as zero, and a notice must not turn
 # a missing tally into a claim.
