@@ -16,39 +16,6 @@
 # oracle (zratio_block_oracle_moments). Short chains suffice: the low-order fit
 # denoises the Monte-Carlo noise across anchors.
 
-# Random connected bipartite graph (na_ x nb_) with ne edges; returns the full
-# (na_ + nb_) adjacency and the side membership vector.
-zratio_rand_conn_bip = function(na_, nb_, ne, seed) {
-  set.seed(seed)
-  bip = matrix(0L, na_, nb_)
-  conn_a = 1
-  conn_b = 1
-  bip[1, 1] = 1L
-  rest = c(if(na_ > 1) paste0("a", 2:na_), if(nb_ > 1) paste0("b", 2:nb_))
-  for(nd in sample(rest)) {
-    if(startsWith(nd, "a")) {
-      i = as.integer(substring(nd, 2))
-      bip[i, sample(conn_b, 1)] = 1L
-      conn_a = c(conn_a, i)
-    } else {
-      j = as.integer(substring(nd, 2))
-      bip[sample(conn_a, 1), j] = 1L
-      conn_b = c(conn_b, j)
-    }
-  }
-  extra = ne - sum(bip)
-  if(extra > 0) {
-    avail = which(bip == 0)
-    pick = if(length(avail) == 1) avail else sample(avail, min(extra, length(avail)))
-    bip[pick] = 1L
-  }
-  adj = rbind(
-    cbind(matrix(0L, na_, na_), bip),
-    cbind(t(bip), matrix(0L, nb_, nb_))
-  )
-  list(adj = adj, aside = c(rep(TRUE, na_), rep(FALSE, nb_)))
-}
-
 # One CN-cluster anchor: a random connected graph at (size, density), all nodes
 # common neighbours (adjacent to both endpoints), moments from the oracle. The
 # cell's Gamma shape is passed to the oracle: it selects the independence-
@@ -92,12 +59,40 @@ zratio_anchor_bip = function(n, dens, zc, sweeps, burn, seed) {
     return(NULL)
   }
   e = min(max(round(dens * na_ * nb_), n - 1), na_ * nb_)
-  bp = zratio_rand_conn_bip(na_, nb_, e, seed)
-  ee = sum(bp$adj) / 2
-  si = which(bp$aside) - 1
-  sj = which(!bp$aside) - 1
+  # A random connected bipartite graph (na_ x nb_) with e edges, as the full
+  # (na_ + nb_) adjacency matrix.
+  set.seed(seed)
+  bip = matrix(0L, na_, nb_)
+  conn_a = 1
+  conn_b = 1
+  bip[1, 1] = 1L
+  rest = c(if(na_ > 1) paste0("a", 2:na_), if(nb_ > 1) paste0("b", 2:nb_))
+  for(nd in sample(rest)) {
+    if(startsWith(nd, "a")) {
+      i = as.integer(substring(nd, 2))
+      bip[i, sample(conn_b, 1)] = 1L
+      conn_a = c(conn_a, i)
+    } else {
+      j = as.integer(substring(nd, 2))
+      bip[sample(conn_a, 1), j] = 1L
+      conn_b = c(conn_b, j)
+    }
+  }
+  extra = e - sum(bip)
+  if(extra > 0) {
+    avail = which(bip == 0)
+    pick = if(length(avail) == 1) avail else sample(avail, min(extra, length(avail)))
+    bip[pick] = 1L
+  }
+  adj = rbind(
+    cbind(matrix(0L, na_, na_), bip),
+    cbind(t(bip), matrix(0L, nb_, nb_))
+  )
+  ee = sum(adj) / 2
+  si = seq_len(na_) - 1
+  sj = na_ + seq_len(nb_) - 1
   r = zratio_block_oracle_moments(
-    bp$adj, si, sj, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
+    adj, si, sj, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     zc$delta, zc$eta, as.integer(sweeps), as.integer(burn), seed,
     slab_cauchy = identical(zc$slab, "cauchy"), alpha = zc$alpha
   )
