@@ -498,23 +498,31 @@ sample_ggm_prior = function(
   out
 }
 
+# Makes the calling function restore the random number state when it exits.
+# The state is set back to what it is at the time of this call, or removed
+# again when there is none yet.
+restore_rng_on_exit = function() {
+  restore = if(exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+    old_seed = get(".Random.seed", envir = globalenv(), inherits = FALSE)
+    bquote(assign(".Random.seed", .(old_seed), envir = globalenv()))
+  } else {
+    quote(
+      if(exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+        rm(list = ".Random.seed", envir = globalenv())
+      }
+    )
+  }
+  # on.exit() is called in the frame of the calling function, so that the
+  # expression runs when that function exits.
+  do.call(on.exit, list(restore, add = TRUE), envir = parent.frame())
+}
+
 # Ancestral draw of the initial edge-indicator matrix for the joint-spec
 # chain: hyperparameters from their prior, then indicators given the
 # hyperparameters. Runs in an RNG scope keyed to `seed` and restores the
 # caller's RNG state on exit.
 ggm_prior_ancestral_indicators = function(p, ep, seed) {
-  has_seed = exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-  if(has_seed) {
-    old_seed = get(".Random.seed", envir = globalenv(), inherits = FALSE)
-    on.exit(assign(".Random.seed", old_seed, envir = globalenv()), add = TRUE)
-  } else {
-    on.exit(
-      if(exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
-        rm(list = ".Random.seed", envir = globalenv())
-      },
-      add = TRUE
-    )
-  }
+  restore_rng_on_exit()
   set.seed(seed)
 
   prob = switch(ep$edge_prior,

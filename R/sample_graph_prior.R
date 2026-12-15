@@ -21,20 +21,9 @@
 
 
 # Run fn() inside an RNG scope keyed to `seed`, restoring the caller's RNG
-# state on exit (same idiom as ggm_prior_ancestral_indicators).
+# state on exit.
 with_graph_prior_seed = function(seed, fn) {
-  has_seed = exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-  if(has_seed) {
-    old_seed = get(".Random.seed", envir = globalenv(), inherits = FALSE)
-    on.exit(assign(".Random.seed", old_seed, envir = globalenv()), add = TRUE)
-  } else {
-    on.exit(
-      if(exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
-        rm(list = ".Random.seed", envir = globalenv())
-      },
-      add = TRUE
-    )
-  }
+  restore_rng_on_exit()
   set.seed(seed)
   fn()
 }

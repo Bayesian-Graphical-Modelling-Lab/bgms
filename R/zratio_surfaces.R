@@ -398,20 +398,8 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
 
   # The anchors self-seed per job (zratio_anchor_cn/bip call set.seed),
   # which runs in-process at the default cores = 1 and would otherwise leave the
-  # caller's .Random.seed advanced after every fit. Save and restore it, matching
-  # zratio_constants (R/zratio_tables.R).
-  has_seed = exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-  if(has_seed) {
-    old_seed = get(".Random.seed", envir = globalenv(), inherits = FALSE)
-    on.exit(assign(".Random.seed", old_seed, envir = globalenv()), add = TRUE)
-  } else {
-    on.exit(
-      if(exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
-        rm(list = ".Random.seed", envir = globalenv())
-      },
-      add = TRUE
-    )
-  }
+  # caller's .Random.seed advanced after every fit.
+  restore_rng_on_exit()
 
   grids = zratio_anchor_grids(cap)
   # A non-unit shape samples its anchors through an independence-Metropolis

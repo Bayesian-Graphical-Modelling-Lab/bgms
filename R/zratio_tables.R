@@ -490,18 +490,7 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
   if(!is.null(cached)) {
     return(cached)
   }
-  has_seed = exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-  if(has_seed) {
-    old_seed = get(".Random.seed", envir = globalenv(), inherits = FALSE)
-    on.exit(assign(".Random.seed", old_seed, envir = globalenv()), add = TRUE)
-  } else {
-    on.exit(
-      if(exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
-        rm(list = ".Random.seed", envir = globalenv())
-      },
-      add = TRUE
-    )
-  }
+  restore_rng_on_exit()
   pair = zratio_pair_integrals(delta, sigma, beta, slab, alpha)
   # The certified-range warning is shape-specific: the grids were scored at
   # alpha = 1 by construction, so only a non-exponential diagonal can leave the
