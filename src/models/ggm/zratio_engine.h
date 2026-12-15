@@ -19,6 +19,7 @@
  * endpoints of 2-hop bridges between the exclusive neighbour sets; the
  * integer counts drive the additive saddle, and the adjacency + side
  * memberships drive the exact Monte-Carlo evaluation and the surface deploy.
+ * At a Gamma shape other than 1 it contains all neighbours of i and j.
  */
 struct ZRatioBlock {
     bool valid = false;   ///< false: one side empty (isolated-edge ratio)
@@ -59,6 +60,26 @@ struct SurfaceFamily {
     double l1_lo = 0.0, l1_hi = 0.0;       ///< trained log-S1 range (clamp +/-0.1)
     double l2_lo = 0.0, l2_hi = 0.0;       ///< trained log-S2 range
     double size_min = 0.0;                 ///< below this: additive fallback
+};
+
+/**
+ * Tables of the log normalizing constant without (absent) and with (present)
+ * the edge (i, j), for a Gamma shape other than 1. They are computed in
+ * zratio_build_surfaces (R/zratio_surfaces.R). With B the other nodes and C the
+ * inverse of K_BB, let q1 = K_iB C K_Bi, q2 = K_jB C K_Bj, c = K_iB C K_Bj and
+ * r = c / sqrt(q1 q2). The `at_r` tables are functions of (|r|, q1, q2). The
+ * `mean` tables are averages over r and functions of (sqrt(E[r^2]), q1, q2).
+ * The grids are uniform in the first argument and in the square roots of q1
+ * and q2.
+ */
+struct ShapeTables {
+    arma::cube mean_absent, mean_present;
+    arma::cube at_r_absent, at_r_present;
+    double r_step = 0.0, q_step = 0.0;
+    /// Gauss nodes and weights of a Gamma variable with mean 1, one column per
+    /// value of its variance (0, var_step, 2 var_step, ...).
+    arma::mat gamma_x, gamma_w;
+    double var_step = 0.0;
 };
 
 /**
@@ -170,10 +191,21 @@ public:
      * the mediating block into disjoint components and sums the per-component
      * surface moments into (S1, S2). Without a surface, and with mediation on,
      * it uses the additive-counts saddle.
+     *
+     * The other arguments are for a Gamma shape other than 1. `q` predicts the
+     * mean and variance of q1 (and q2) for a connected group of neighbours, and
+     * the rows of q_small hold these values for groups of one and two. With
+     * tables attached, log_zratio uses all neighbours of i and j.
      */
-    void set_surface(const SurfaceFamily& cn, const SurfaceFamily& bip) {
+    void set_surface(const SurfaceFamily& cn, const SurfaceFamily& bip,
+                     const SurfaceFamily& q = SurfaceFamily(),
+                     const arma::mat& q_small = arma::mat(),
+                     std::shared_ptr<const ShapeTables> tables = nullptr) {
         surf_cn_ = cn;
         surf_bip_ = bip;
+        surf_q_ = q;
+        q_small_ = q_small;
+        shape_ = tables;
         has_surface_ = cn.valid && bip.valid;
         // Attaching a new surface invalidates the deploy-time caches, whose
         // values are functions of the currently-attached surfaces.
@@ -262,6 +294,15 @@ public:
                               double& s2_out);
 
     /**
+     * The version of block_oracle_moments for a Gamma shape other than 1. The
+     * sampler also draws the rows K_iB and K_jB, and every sweep has equal
+     * weight. Fills out with S1 (the mean of c^2), S2, and the mean and
+     * variance of q1 and q2 taken together.
+     */
+    bool shape_averages(const arma::imat& a_blk, const arma::uvec& si,
+                        const arma::uvec& sj, arma::vec& out);
+
+    /**
      * Block-local EXACT reference for the trust gauge: log R_e where
      * R_e = mean_H{ W(H) <phi, I_N> } / mean_H{ W(H) <phi, I_G> } over
      * n_draws rest-block precision draws H = K_R^{-1} of the mediating
@@ -269,7 +310,9 @@ public:
      * endpoint couplings are integrated with the full product transform
      * phi(t|H) = prod_k (1 + u_k t^2)^{-1/2}, u_k = sigma^4 s_k^2 over ALL
      * singular values s_k of the cross-resolvent. Common random numbers
-     * across the two averages, endpoints analytic. Fills logR_out and
+     * across the two averages, endpoints analytic. With the tables of a Gamma
+     * shape other than 1 attached, the rows of i and j are drawn too, and R_e
+     * is the ratio of the averages of the two `at_r` tables. Fills logR_out and
      * mcse_out (batch-means MC standard error on the log scale). Returns
      * false when no draw yields a finite pair. Draws from the live rng_;
      * requires set_oracle_params to have set the
@@ -348,17 +391,29 @@ private:
      * it receives the end-of-sweep block covariance k_blk^{-1} (the
      * SMW-maintained Sigma, exact up to within-sweep drift); returns
      * whether sigma_out holds a valid inverse (always true when sigma_out
-     * is null).
+     * is null). When rows_ij holds the rows K_iB and K_jB as columns, the
+     * target has the extra factor exp(-beta (q1 + q2)). This is implemented
+     * only for a Gamma shape other than 1.
      */
     bool gibbs_sweep_(arma::mat& k_blk, arma::mat& omega_blk,
                       const std::vector<arma::uvec>& nbr,
-                      arma::mat* sigma_out = nullptr) const;
+                      arma::mat* sigma_out = nullptr,
+                      const arma::mat* rows_ij = nullptr) const;
+    /**
+     * Draw the rows K_iB and K_jB (the columns of rows_ij) given K_BB, and
+     * under the Cauchy slab their scale weights rows_omega. Fills cov with the
+     * covariance matrices the two rows were drawn from.
+     */
+    bool draw_rows_(const arma::mat& sigma_blk, const arma::uvec& si,
+                    const arma::uvec& sj, arma::mat& rows_ij,
+                    arma::mat& rows_omega, arma::mat (&cov)[2]) const;
     /**
      * Log of the unnormalized pivot conditional
      *   pi(xi | b) ∝ xi^delta exp(-beta xi) (xi + q)^(alpha - 1),   xi > 0,
-     * where xi = K_ii - b' C b is the diagonal pivot and q = b' C b.
+     * where xi = K_ii - b' C b is the diagonal pivot and q = b' C b. A sweep
+     * with rows_ij has the extra factor exp(-beta rest2 / xi).
      */
-    double log_pivot_(double xi, double q) const;
+    double log_pivot_(double xi, double q, double rest2) const;
     /**
      * One slice-sampler update of the pivot (Neal 2003: stepping out, then
      * shrinkage). Exact for the conditional above at any shape, which is why
@@ -374,7 +429,7 @@ private:
      * Stepping-out is capped; an exhausted budget leaves the pivot unmoved
      * and is counted in n_slice_cap().
      */
-    double slice_pivot_(double xi0, double q) const;
+    double slice_pivot_(double xi0, double q, double rest2 = 0.0) const;
     /** Build neighbour lists, seed k_blk (+omega_blk under Cauchy), burn. */
     void init_block_(const arma::imat& a_blk, std::vector<arma::uvec>& nbr,
                      arma::mat& k_blk, arma::mat& omega_blk) const;
@@ -426,7 +481,8 @@ private:
      * beyond what the surface already assumes, and accumulating in canonical
      * order makes a hit bit-identical to a fresh evaluation. Matches the
      * decompose_-based reference path (surface_moments) up to floating-point
-     * summation order (canonical vs DFS component accumulation).
+     * summation order (canonical vs DFS component accumulation). At a Gamma
+     * shape other than 1 the ratio comes from the tables and is not cached.
      */
     double surface_logr_(const arma::imat& G);
     /**
@@ -453,6 +509,10 @@ private:
     // Isolated-edge routing (inert unless set_mediation_off ran).
     bool mediation_off_ = false;
     SurfaceFamily surf_cn_, surf_bip_;
+    // Set only for a Gamma shape other than 1.
+    SurfaceFamily surf_q_;
+    arma::mat q_small_;
+    std::shared_ptr<const ShapeTables> shape_;
     std::unordered_map<std::uint64_t, double> cache_;
     // Deploy-time surface caches. surf_cache_: block component-descriptor
     // multiset -> logR (skips the tilt-grid saddle on recurring blocks, the
@@ -515,7 +575,7 @@ private:
     // grown to the largest block seen they need no per-edge heap allocation.
     std::vector<std::array<int, 5>> sl_sig_;
     std::vector<int> sl_key_;
-    std::vector<int> sl_uf_, sl_sz_, sl_e_, sl_na_, sl_nb_;
+    std::vector<int> sl_uf_, sl_sz_, sl_e_, sl_na_, sl_nb_, sl_near_;
 
     int uf_find_(int x) {
         while (sl_uf_[x] != x) {
@@ -558,8 +618,27 @@ inline std::shared_ptr<ZRatioEngine> zratio_engine_from_spec(
         ? Rcpp::as<double>(zs["alpha"]) : 1.0;
     if (zs.containsElementNamed("surface") && !Rf_isNull(zs["surface"])) {
         Rcpp::List zsurf(zs["surface"]);
+        SurfaceFamily q;
+        arma::mat q_small;
+        std::shared_ptr<ShapeTables> tables;
+        if (zsurf.containsElementNamed("tables")) {
+            q = surface_family_from_list(zsurf["q"]);
+            q_small = Rcpp::as<arma::mat>(zsurf["q_small"]);
+            Rcpp::List zt(zsurf["tables"]);
+            tables = std::make_shared<ShapeTables>();
+            tables->mean_absent = Rcpp::as<arma::cube>(zt["mean_absent"]);
+            tables->mean_present = Rcpp::as<arma::cube>(zt["mean_present"]);
+            tables->at_r_absent = Rcpp::as<arma::cube>(zt["at_r_absent"]);
+            tables->at_r_present = Rcpp::as<arma::cube>(zt["at_r_present"]);
+            tables->r_step = Rcpp::as<double>(zt["r_step"]);
+            tables->q_step = Rcpp::as<double>(zt["q_step"]);
+            tables->gamma_x = Rcpp::as<arma::mat>(zt["gamma_x"]);
+            tables->gamma_w = Rcpp::as<arma::mat>(zt["gamma_w"]);
+            tables->var_step = Rcpp::as<double>(zt["var_step"]);
+        }
         engine->set_surface(surface_family_from_list(zsurf["cn"]),
-                            surface_family_from_list(zsurf["bip"]));
+                            surface_family_from_list(zsurf["bip"]), q,
+                            q_small, tables);
     }
     if (zs.containsElementNamed("mediation_off") &&
         Rcpp::as<bool>(zs["mediation_off"])) {

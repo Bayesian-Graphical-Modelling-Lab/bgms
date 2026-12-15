@@ -46,7 +46,10 @@ zratio_anchor_cn = function(n, dens, zc, sweeps, burn, seed) {
   if(!isTRUE(r$ok)) {
     return(NULL)
   }
-  data.frame(size = n, dens = e / choose(n, 2), S1 = r$S1, S2 = r$S2)
+  data.frame(
+    size = n, dens = e / choose(n, 2), S1 = r$S1, S2 = r$S2,
+    q_mean = r$q_mean, q_var = r$q_var
+  )
 }
 
 # One bipartite-bridge anchor (near-balanced canonical split).
@@ -174,12 +177,6 @@ zratio_cap_tier = function(jobs, cap, dens) {
 # uses the additive path, and above it the isolated-edge ratio
 # (zratio_mediation_off). The C++ side does not test the shape. It uses a
 # surface when one is attached.
-#
-# Apart from shape 1, the surface was compared with an MCMC reference only at
-# shapes 2, 3, 5 and 10 (certification/zratio_shape_verdict.R) and in one
-# case at shape 0.5 (certification/zratio_deployed_route_cert.R). Those
-# comparisons used complete graphs, a Normal slab, delta = 0.5 * log(12),
-# and eta 1 and 2.
 .zratio_surface_shape_lo = 0.5
 .zratio_surface_shape_hi = 10
 
@@ -321,7 +318,8 @@ zratio_anchor_grids_empty = function(cap) {
 # Fits the two functions, one per kind of component, that predict a
 # component's two moments from its size and density, for the constants `zc`
 # from zratio_cell_constants(). Returns list(cn = <family>, bip = <family>),
-# or NULL when the shape is outside
+# at a shape other than 1 with the elements q, q_small and tables that
+# ZRatioEngine::set_surface describes, or NULL when the shape is outside
 # [.zratio_surface_shape_lo, .zratio_surface_shape_hi] or max_size is too
 # small to fit them. max_size is the largest component size the two functions
 # are fitted on.
@@ -338,6 +336,10 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
     return(NULL)
   }
   cap = as.integer(max_size)
+  general_shape = abs(zc$alpha - 1) > 1e-12
+  # With three variables the ratio is exact at shape 1 only. The smallest grid
+  # for which the functions can be fitted has size 4.
+  if(general_shape) cap = max(cap, 4L)
   if(zratio_anchor_grids_empty(cap)) {
     return(NULL)
   }
@@ -360,7 +362,7 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
     # earlier version. The vN tag does the same within a version, and is raised
     # whenever the grids or the fit change during development.
     key = sprintf(
-      "zratio_surf_v2_%s_delta%.8g_eta%.8g_alpha%.8g_%s_ms%d_sd%d",
+      "zratio_surf_v3_%s_delta%.8g_eta%.8g_alpha%.8g_%s_ms%d_sd%d",
       as.character(utils::packageVersion("bgms")),
       as.numeric(zc$delta), as.numeric(zc$eta), as.numeric(zc$alpha),
       as.character(zc$slab), as.integer(cap), as.integer(seed0)
@@ -463,6 +465,105 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
     return(NULL)
   }
   surf = list(cn = cn, bip = bip)
+  if(general_shape) {
+    surf$q = zratio_fit_surface_family(data.frame(
+      cn_rows[c("size", "dens")],
+      S1 = cn_rows$q_mean, S2 = cn_rows$q_var
+    ))
+    surf$q_small = t(vapply(1:2, function(n) {
+      nodes = seq_len(n) - 1
+      r = zratio_block_oracle_moments(
+        1L - diag(n), nodes, nodes, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt,
+        zc$psi0, zc$delta, zc$eta, 20000L, 200L, seed0 - n,
+        slab_cauchy = identical(zc$slab, "cauchy"), alpha = zc$alpha
+      )
+      c(r$q_mean, r$q_var)
+    }, numeric(2)))
+
+    # Tables of the log normalizing constants without and with the edge (i, j),
+    # with q1, q2, c and r as in ShapeTables (src/models/ggm/zratio_engine.h).
+    # The constants are averages of
+    #   N(c) = int int ((x1 + q1) (x2 + q2))^(alpha - 1) exp(-eta (x1 + x2))
+    #          (x1 x2 - c^2)^delta dx1 dx2
+    #   D(c) = int f(k) N(c - k) dk, with f the interaction prior.
+    # The tables hold log N and log D at c = r sqrt(q1 q2), and their logs after
+    # averaging over r. The distribution of r is approximated by a symmetric one
+    # with r^2 ~ Beta(1 / 2, (1 / v - 1) / 2), where v = E[r^2].
+    eta = zc$eta
+    # Gauss nodes and weights from the recurrence coefficients of a distribution.
+    gauss = function(a, b) {
+      m = diag(a, length(a))
+      i = seq_along(b)
+      m[cbind(i, i + 1)] = m[cbind(i + 1, i)] = sqrt(b)
+      e = eigen(m, symmetric = TRUE)
+      list(x = e$values, w = e$vectors[1, ]^2)
+    }
+    nq = 41
+    q_step = 10 / sqrt(eta) / (nq - 1)
+    q = (q_step * (seq_len(nq) - 1))^2
+
+    # log N on a grid of c. x1 is on a log grid, and x2 = c^2 / x1 + t with
+    # Gauss-Laguerre nodes for t.
+    u = seq(log(1e-7 / eta), log((160 + 8 * zc$alpha) / eta), length.out = 160)
+    lag = zratio_gauss_quad(32, "laguerre", glag_a = zc$delta)
+    root_c = seq(0, sqrt(max(q)), length.out = 161)
+    q1_part = outer(exp(u), q, "+")^(zc$alpha - 1)
+    log_n = vapply(root_c^2, function(cc) {
+      low = cc^2 / exp(u)
+      q2_part = vapply(q, function(v) {
+        drop(outer(low + v, lag$nodes / eta, "+")^(zc$alpha - 1) %*% lag$weights)
+      }, numeric(length(u)))
+      # The factor exp(2 eta c) keeps the sum away from zero at a large c.
+      w = exp((zc$delta + 1) * u - eta * (exp(u) + low - 2 * cc))
+      log(as.vector(crossprod(q1_part * w, q2_part))) - 2 * eta * cc
+    }, numeric(nq^2))
+
+    h = 0.04 / max(eta, 1)
+    fine = seq(0, max(q), by = h)
+    f = if(identical(zc$slab, "cauchy")) dcauchy else dnorm
+    f_mat = h * (outer(root_c^2, fine, function(a, b) f(a - b) + f(a + b)))
+    f_mat[, 1] = f_mat[, 1] / 2
+
+    nr = 41
+    root_v = seq(0, 1, length.out = nr)
+    r_nodes = lapply(pmin(pmax(root_v^2, 1e-6), 1 - 1e-6), function(v) {
+      k = seq_len(79)
+      b = k * (k + 1 / v - 3) / ((2 * k + 1 / v - 2) * (2 * k + 1 / v - 4))
+      b[1] = v # the general expression is 0 / 0 at v = 1 / 2
+      gauss(numeric(80), b)
+    })
+    r_abs = abs(vapply(r_nodes, `[[`, numeric(80), "x"))
+    r_w = vapply(r_nodes, `[[`, numeric(80), "w")
+    out = array(0, c(nr, nq, nq, 4))
+    for(a in seq_len(nq)) {
+      for(b in seq_len(a)) {
+        n_fun = stats::splinefun(root_c, log_n[a + nq * (b - 1), ])
+        d_fun = stats::splinefun(root_c, log(drop(f_mat %*% exp(n_fun(sqrt(fine))))))
+        scale = sqrt(q[a] * q[b])
+        at_nodes = sqrt(scale * r_abs)
+        values = cbind(
+          log(colSums(r_w * exp(n_fun(at_nodes)))),
+          log(colSums(r_w * exp(d_fun(at_nodes)))),
+          n_fun(sqrt(scale * root_v)), d_fun(sqrt(scale * root_v))
+        )
+        out[, a, b, ] = out[, b, a, ] = values
+      }
+    }
+
+    # Gauss nodes for a Gamma variable with mean 1 and variance v.
+    var_step = 0.01
+    i = 0:4
+    gam = lapply(seq(0, 4, by = var_step), function(v) {
+      gauss(1 + 2 * i * v, i[-1] * v * (1 + (i[-1] - 1) * v))
+    })
+    surf$tables = list(
+      mean_absent = out[, , , 1], mean_present = out[, , , 2],
+      at_r_absent = out[, , , 3], at_r_present = out[, , , 4],
+      r_step = root_v[2], q_step = q_step,
+      gamma_x = vapply(gam, function(g) pmax(g$x, 0), numeric(5)),
+      gamma_w = vapply(gam, `[[`, numeric(5), "w"), var_step = var_step
+    )
+  }
   if(verbose) {
     secs = proc.time()[["elapsed"]] - t0
     message(

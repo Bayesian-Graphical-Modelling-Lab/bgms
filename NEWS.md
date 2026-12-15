@@ -38,6 +38,13 @@ released from this line yet.
 
 ## Bug fixes
 
+* `bgm()` and `sample_ggm_prior()` now use a corrected ratio of normalizing
+  constants under the hierarchical prior specification when the Gamma prior on
+  the precision diagonal has a shape other than 1. With the old ratio, edges
+  were included too often at shape 0.5 and too rarely at shapes 2 and 3 in
+  simulations from the prior. Results with the default `exponential_prior()` do
+  not change.
+
 * `predict()` returned ordinal responses as the internal 0-based codes rather
   than the categories of the data. `type = "response"` now maps predictions
   back through the fit's recode map (including the Blume-Capel reference
