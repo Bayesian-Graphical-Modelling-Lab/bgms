@@ -1007,15 +1007,18 @@ logarithm.
   cases the approximation is not built, and the fit is the same as a `"joint"`
   fit from the same seed.
 
-* The approximation was compared with an MCMC reference for `gamma_prior()`
-  shapes from 0.5 to 10. Above shape 10 every edge gets the ratio of an edge
-  whose two variables have no other edges. The effect of the other edges on the
-  ratio was computed by MCMC for a standardized rate `eta` of up to 2.
+* The approximation is used for `gamma_prior()` shapes from 0.5 to 10. Apart
+  from shape 1, it was compared with an MCMC reference only at the shapes 0.5,
+  2, 3, 5 and 10. `?bgm` gives the conditions of those comparisons. Above shape
+  10 every edge gets the ratio of an edge whose two variables have no other
+  edges. That ratio leaves out the effect of the other edges. The effect was
+  computed by MCMC at the shapes 10, 12, 15 and 20, with a standardized rate
+  `eta` of 1 or 2.
   Below shape 0.5, or when building the approximation fails, a simpler
   approximation is used. For an edge whose two variables have many neighbours
   in common it can fail, and that edge decision is then made without the
-  ratio. A fit prints a note in each of these cases, and a shape above 20
-  gives a warning.
+  ratio. A fit prints a note in each of these cases, and it warns when the
+  shape is below 0.5 or above 20.
 
 * The approximation is built for components of up to 80 variables and is
   extended beyond that.
