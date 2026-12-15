@@ -39,6 +39,13 @@ GATE_DENS = 0.9
 GATE_SWEEPS = 1000L
 MULT_LADDER = c(1L, 2L, 4L)   # hard cap: no search past 4x
 
+# The factor on the anchor sweeps that the package uses at a Gamma shape: the
+# sweeps of the grid at that shape over the sweeps at shape 1.
+shipped_multiplier = function(alpha) {
+  sweeps = function(a) bgms:::zratio_anchor_grids(80L, a)$cn$sweeps[1]
+  as.integer(sweeps(alpha) / sweeps(1))
+}
+
 ns = asNamespace("bgms")
 fence_old = c(get(".zratio_surface_shape_lo", ns),
               get(".zratio_surface_shape_hi", ns))
@@ -101,7 +108,7 @@ if(!has_flag("cost-only")) {
           ratio_2x = if(is.null(detail[["2"]])) NA_real_ else detail[["2"]],
           ratio_4x = if(is.null(detail[["4"]])) NA_real_ else detail[["4"]],
           resolved = chosen,
-          shipped = bgms:::zratio_anchor_shape_multiplier(alpha)
+          shipped = shipped_multiplier(alpha)
         )
         cat(sprintf("  eta %g %s shape %-4g ref_sd %.4g  1x ratio %.2f -> %s\n",
                     eta, family, alpha, ref, detail[["1"]],
@@ -135,11 +142,11 @@ for(alpha in cost_shapes) {
   el = proc.time()[["elapsed"]] - t0
   crows[[length(crows) + 1L]] = data.frame(
     alpha = alpha, eta = 2, cap = 80L, serial_s = el,
-    mult = bgms:::zratio_anchor_shape_multiplier(alpha),
+    mult = shipped_multiplier(alpha),
     ok = !is.null(surf), within_60s = el <= 60
   )
   cat(sprintf("  shape %-4g multiplier %dx -> %.1f s serial %s\n", alpha,
-              bgms:::zratio_anchor_shape_multiplier(alpha), el,
+              shipped_multiplier(alpha), el,
               if(el <= 60) "(inside 60 s)" else "(OVER 60 s)"))
   utils::flush.console()
 }

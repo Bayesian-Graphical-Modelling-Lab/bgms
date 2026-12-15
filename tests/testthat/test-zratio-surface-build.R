@@ -252,7 +252,7 @@ test_that("an analysis too small to anchor either family builds no surface", {
   expect_true(bgms:::zratio_anchor_grids_empty(2L))
   expect_true(bgms:::zratio_anchor_grids_empty(3L))
   expect_false(bgms:::zratio_anchor_grids_empty(4L))
-  expect_equal(nrow(bgms:::zratio_anchor_grids(3L)$bip), 0L)
+  expect_equal(nrow(bgms:::zratio_anchor_grids(3L, alpha = 1)$bip), 0L)
 
   withr::local_options(
     bgms.correction_table_cache = FALSE
@@ -277,9 +277,9 @@ test_that("a non-unit shape gets a raised anchor budget", {
   # fewer effective sweeps, so the anchors are run longer off shape 1. The
   # multiplier was resolved by matching measured anchor spread to the shape-1
   # reference, not by 1 / acceptance.
-  expect_equal(bgms:::zratio_anchor_shape_multiplier(1), 1L)
-  expect_equal(bgms:::zratio_anchor_shape_multiplier(2), 2L)
-  expect_equal(bgms:::zratio_anchor_shape_multiplier(0.5), 4L)
+  sweeps = function(alpha) bgms:::zratio_anchor_grids(40L, alpha)$cn$sweeps
+  expect_equal(sweeps(2), 2L * sweeps(1))
+  expect_equal(sweeps(0.5), 4L * sweeps(1))
 })
 
 test_that("the message for a shape below the range names the limit and the fallback", {

@@ -256,14 +256,6 @@ zratio_mediation_off = function(zc) {
   isTRUE(zc$alpha > .zratio_surface_shape_hi)
 }
 
-# Sweep multiplier restoring the shape-1 anchor Monte-Carlo error at a non-unit
-# shape, resolved by matching measured across-seed anchor spread rather than by
-# the 1/acceptance heuristic (which understates the cost, since a rejected row
-# repeats the previous state and leaves autocorrelation behind).
-zratio_anchor_shape_multiplier = function(alpha) {
-  if(abs(alpha - 1) < 1e-12) 1L else if(alpha < 1) 4L else 2L
-}
-
 # ------------------------------------------------------------------------------
 # zratio_anchor_grids
 # ------------------------------------------------------------------------------
@@ -272,11 +264,12 @@ zratio_anchor_shape_multiplier = function(alpha) {
 # engine meets live, a low-density tail at small sizes, and two replicates
 # throughout (the low-order fit denoises the Monte-Carlo noise across anchors).
 #
-# @param cap  Largest anchor size for this build.
+# @param cap    Largest anchor size for this build.
+# @param alpha  Gamma shape of the prior on the precision diagonal.
 #
 # Returns: list(cn = <grid>, bip = <grid>), columns n, d, sweeps.
 # ------------------------------------------------------------------------------
-zratio_anchor_grids = function(cap) {
+zratio_anchor_grids = function(cap, alpha) {
   cn = rbind(
     expand.grid(n = c(4, 6, 8, 10, 12, 15, 18, 22, 26, 30), d = c(0.7, 0.8, 0.9, 1.0)),
     expand.grid(n = c(3, 4), d = c(0.5, 0.7, 0.85, 1.0)),
@@ -295,9 +288,14 @@ zratio_anchor_grids = function(cap) {
   bip = rbind(bip, bip)
 
   # The cost of one anchor grows with n^3 times its sweeps, so the larger
-  # anchors get fewer sweeps. The rule is the same for both families.
+  # anchors get fewer sweeps. A non-unit shape samples its anchors through an
+  # independence-Metropolis step, so the same nominal budget buys fewer
+  # effective sweeps, and the sweeps are multiplied by a factor for the shape.
+  # Both rules are the same for the two families.
+  shape_factor = if(abs(alpha - 1) < 1e-12) 1L else if(alpha < 1) 4L else 2L
   lapply(list(cn = cn, bip = bip), function(grid) {
-    grid$sweeps = ifelse(grid$n >= 46, 600L, ifelse(grid$n >= 32, 800L, 1000L))
+    by_size = ifelse(grid$n >= 46, 600L, ifelse(grid$n >= 32, 800L, 1000L))
+    grid$sweeps = shape_factor * by_size
     grid
   })
 }
@@ -321,7 +319,7 @@ zratio_anchor_grids = function(cap) {
 # Returns: TRUE when either family's grid is empty.
 # ------------------------------------------------------------------------------
 zratio_anchor_grids_empty = function(cap) {
-  grids = zratio_anchor_grids(cap)
+  grids = zratio_anchor_grids(cap, alpha = 1)
   nrow(grids$cn) == 0L || nrow(grids$bip) == 0L
 }
 
@@ -401,14 +399,9 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   # caller's .Random.seed advanced after every fit.
   restore_rng_on_exit()
 
-  grids = zratio_anchor_grids(cap)
-  # A non-unit shape samples its anchors through an independence-Metropolis
-  # step, so the same nominal budget buys fewer effective sweeps.
-  shape_mult = zratio_anchor_shape_multiplier(zc$alpha)
+  grids = zratio_anchor_grids(cap, zc$alpha)
   cn_jobs = grids$cn
   bip_jobs = grids$bip
-  cn_jobs$sweeps = as.integer(cn_jobs$sweeps * shape_mult)
-  bip_jobs$sweeps = as.integer(bip_jobs$sweeps * shape_mult)
 
   # One scheduling pool over both families, heaviest job first with dynamic
   # assignment (mc.preschedule = FALSE): anchor cost scales ~ n^3 * sweeps and
