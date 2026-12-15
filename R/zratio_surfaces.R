@@ -7,20 +7,18 @@
 # mediating block into disjoint components and sums the per-component surface
 # moments (C++ log_zratio surface branch), replacing the online ridge-OLS
 # correction. eta is a build parameter, not a switch: the surface is built at
-# the analysis's own eta and used at every eta. Deployment is fenced to the
-# supported Gamma-shape range (Normal or Cauchy slab); a shape outside
-# [.zratio_surface_shape_lo, .zratio_surface_shape_hi] returns NULL from
-# zratio_build_surfaces, so the engine keeps the additive path.
+# the analysis's own eta and used at every eta. For a Gamma shape outside
+# [.zratio_surface_shape_lo, .zratio_surface_shape_hi] zratio_build_surfaces
+# returns NULL. The engine then uses the additive path below the range and the
+# isolated-edge ratio above it.
 #
 # Anchors are drawn from the sampler's own kernel via the C++ bare-component
 # oracle (zratio_block_oracle_moments). Short chains suffice: the low-order fit
 # denoises the Monte-Carlo noise across anchors.
 
 # One CN-cluster anchor: a random connected graph at (size, density), all nodes
-# common neighbours (adjacent to both endpoints), moments from the oracle. The
-# cell's Gamma shape is passed to the oracle: it selects the independence-
-# Metropolis row update, without which the anchors would be drawn at the
-# exponential shape while the constants carry the cell's own.
+# common neighbours (adjacent to both endpoints), moments from the oracle,
+# which samples at the cell's Gamma shape.
 zratio_anchor_cn = function(n, dens, zc, sweeps, burn, seed) {
   e = max(n - 1, round(dens * choose(n, 2)))
   # A random connected graph on n nodes with e edges: a random spanning tree
@@ -172,27 +170,16 @@ zratio_cap_tier = function(jobs, cap, dens) {
   rbind(jobs, expand.grid(n = as.numeric(cap), d = dens))
 }
 
-# Gamma-shape deployment range for the absolute-moment surface. Outside it the
-# engine keeps the additive path. The surface is validated at three shapes --
-# 0.5, 1, and 2, each scored against block-Gibbs gold at eta 1 and 2 on both
-# component families -- and deploys on the interval they span; the interior is
-# interpolated, not measured. The upper end is set by the anchor oracle, not by
-# the surface: at a non-unit shape the oracle's row update is an
-# independence-Metropolis step whose acceptance falls away from shape 1
-# (measured at 20 nodes, density 0.9: 80% at shape 2, 70% at 2.5, 60% at 3,
-# 35% at 4, 1-12% at 5), and with it the anchor Monte-Carlo error rises out of
-# reach of any affordable sweep budget (at shape 5, 50-500x the shape-1 anchor
-# error and not restored by 94x the sweeps).
+# Range of Gamma shapes for which the surface is built. Below it the engine
+# uses the additive path, and above it the isolated-edge ratio
+# (zratio_mediation_off). The C++ side does not test the shape. It uses a
+# surface when one is attached.
 #
-# This pair is the single owner of the deployment policy: the C++ gate trusts
-# whether a surface was attached and does not re-derive the range (see
-# ZRatioEngine::log_zratio). The range now runs to 10. It is accuracy-validated
-# against block-Gibbs gold at shapes 0.5, 1, 2, 3 and 5 -- every interior cell
-# inside the 0.003-nat envelope -- and carries a different guarantee at 10,
-# where the whole mediated correction is bounded by 2.8e-04 nats over the
-# scored band at eta <= 2, so any method returning the isolated-edge value is
-# wrong by at most that. The interior of the range is interpolated, not
-# measured, at both ends.
+# Apart from shape 1, the surface was compared with an MCMC reference only at
+# shapes 2, 3, 5 and 10 (certification/zratio_shape_verdict.R) and in one
+# case at shape 0.5 (certification/zratio_deployed_route_cert.R). Those
+# comparisons used complete graphs, a Normal slab, delta = 0.5 * log(12),
+# and eta 1 and 2.
 .zratio_surface_shape_lo = 0.5
 .zratio_surface_shape_hi = 10
 
@@ -288,10 +275,9 @@ zratio_anchor_grids = function(cap, alpha) {
   bip = rbind(bip, bip)
 
   # The cost of one anchor grows with n^3 times its sweeps, so the larger
-  # anchors get fewer sweeps. A non-unit shape samples its anchors through an
-  # independence-Metropolis step, so the same nominal budget buys fewer
-  # effective sweeps, and the sweeps are multiplied by a factor for the shape.
-  # Both rules are the same for the two families.
+  # anchors get fewer sweeps. At a shape above 1 an anchor gets twice the
+  # sweeps, and at a shape below 1 four times. Both rules are the same for the
+  # two families.
   shape_factor = if(abs(alpha - 1) < 1e-12) 1L else if(alpha < 1) 4L else 2L
   lapply(list(cn = cn, bip = bip), function(grid) {
     by_size = ifelse(grid$n >= 46, 600L, ifelse(grid$n >= 32, 800L, 1000L))
