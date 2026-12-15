@@ -197,9 +197,14 @@
 #'       marginal is exactly the edge prior \eqn{\pi(\Gamma)}. A move that
 #'       adds or removes an edge needs the ratio of the normalizing constants
 #'       of the two graphs. This ratio is approximated, and the approximation
-#'       is built once at the start of the fit. It was compared with an MCMC
-#'       reference for \code{gamma_prior()} shapes from 0.5 to 10. For a shape
-#'       outside that range the fit uses another calculation and, when
+#'       is built once at the start of the fit. It was developed for a Gamma
+#'       prior with shape 1 on the precision diagonal, which is the default
+#'       (\code{exponential_prior()}). It is also used for other
+#'       \code{gamma_prior()} shapes from 0.5 to 10. Of these, it was compared
+#'       with an MCMC reference only at the shapes 0.5, 2, 3, 5 and 10, on
+#'       complete graphs with a normal interaction prior, one value of
+#'       \code{delta}, and a standardized rate \code{eta} of 1 or 2. For a
+#'       shape outside the range the fit uses another calculation and, when
 #'       \code{verbose = TRUE}, prints a message that says which one.
 #'       After sampling, each chain runs a few extra sweeps of edge moves. For
 #'       moves in these sweeps, the acceptance probability computed with the

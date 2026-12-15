@@ -1,11 +1,6 @@
-# Isolated-edge routing past the surface's validated shape range.
-#
-# Beyond .zratio_surface_shape_hi the mediating correction is switched off and
-# every edge is served log(psi0), the exact ratio for an edge with no mediating
-# structure. The alternative -- the additive saddle -- returns zero on
-# common-neighbour blocks and discards the whole ratio, so this is a strict
-# improvement, bounded by the measured mediation (2.84e-04 nats; see
-# zratio_mediation_off).
+# Isolated-edge routing above .zratio_surface_shape_hi. There the mediating
+# correction is switched off and every edge gets log(psi0), the ratio for an
+# edge with no mediating structure.
 #
 # CI-only on CRAN's clock (skip_heavy_guard_on_cran below; see helper-tiers.R).
 #
@@ -151,7 +146,7 @@ test_that("the eta > 2 notice fires past the measured range and nowhere inside i
     )
     paste(out, collapse = " ")
   }
-  not_covered = "above the largest eta"
+  not_covered = "was larger at"
 
   expect_match(said(12, 3), "no other edges")
   expect_match(said(12, 3), not_covered)
@@ -184,7 +179,7 @@ test_that("the post-fit notice fires on the counters, and scopes its bound by et
   routed = list(list(zratio = list(counters = list(
     n_isolated = 1200, n_pred = 0, n_add = 0
   ))))
-  not_covered = "above the largest eta"
+  not_covered = "was larger at"
 
   expect_match(said(routed, 2), "no other edges")
   expect_match(said(routed, 2), "1,200 edge decisions")

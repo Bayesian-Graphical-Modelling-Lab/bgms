@@ -99,9 +99,7 @@ test_that("the slice path reproduces the conjugate law it replaces", {
 test_that("the pivot slice never exhausts its shrinkage budget", {
   skip_on_cran()
   skip_unless_slow()
-  # The cap is a backstop, not a working part: a hit leaves the pivot unmoved
-  # and biases the chain. Zero across the deployed shape range, including well
-  # past it, is the reading that keeps it a backstop.
+  # A hit leaves the pivot unmoved.
   for(alpha in c(0.5, 2, 5, 10)) {
     r = suppressWarnings(oracle(dense_block(10), alpha, 600L, 150L, 5L))
     expect_equal(r$n_slice_cap, 0)

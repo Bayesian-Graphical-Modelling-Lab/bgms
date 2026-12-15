@@ -500,12 +500,14 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
       alpha > .zratio_constants_shape_hi)) {
     warning(
       "Hierarchical prior specification: the shape of the Gamma prior on the ",
-      "precision diagonal (", format(alpha), ") lies outside the range [",
-      format(.zratio_constants_shape_lo), ", ",
+      "precision diagonal (", format(alpha), ") is below ",
+      format(.zratio_constants_shape_lo), " or above ",
       format(.zratio_constants_shape_hi),
-      "] in which the numerical integration in the approximation of the ",
-      "ratio of normalizing constants was compared with more accurate rules. ",
-      "The approximation may be less accurate.",
+      ". The numerical integration in the approximation of the ratio of ",
+      "normalizing constants was compared with more accurate rules only at ",
+      "some shapes between ", format(.zratio_constants_shape_lo), " and ",
+      format(.zratio_constants_shape_hi),
+      ". The approximation may be less accurate.",
       call. = FALSE
     )
   }

@@ -62,7 +62,7 @@ test_that("the shape warning stays gated on a non-exponential diagonal", {
     }
   )
   expect_true(any(grepl("not close to zero at the end of the grid", msgs, fixed = TRUE)))
-  expect_false(any(grepl("lies outside the range", msgs, fixed = TRUE)))
+  expect_false(any(grepl("more accurate rules", msgs, fixed = TRUE)))
 })
 
 test_that("the Cauchy slab's own tail does not read as a truncated grid", {
@@ -127,7 +127,7 @@ test_that("a shape outside the certified range still warns about the shape", {
       invokeRestart("muffleWarning")
     }
   )
-  expect_true(any(grepl("lies outside the range", msgs, fixed = TRUE)))
+  expect_true(any(grepl("more accurate rules", msgs, fixed = TRUE)))
 
   # Inside the range a non-unit shape is silent on both counts.
   clear_zratio_constants_cache()

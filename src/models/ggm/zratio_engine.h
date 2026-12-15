@@ -123,9 +123,8 @@ inline SurfaceFamily surface_family_from_list(const Rcpp::List& s) {
  *
  * Constant block `addc` (0-based, 6 slots): per-channel moment constants
  * [0,1] CN node (S1, S2), [2,3] CN-CN edge, [4,5] bridge, built at fit time
- * (R/zratio_tables.R). The alpha = 1 cell is corrected by the theta-independent
- * absolute-moment surface (set_surface); the alpha != 1 (Gamma-shape) cell
- * falls back to the additive saddle over these constants.
+ * (R/zratio_tables.R). log_zratio uses the additive saddle over these
+ * constants only when no surface is attached (set_surface).
  *
  * Conventions (standardized cell): K_ii ~ Gamma(alpha, beta) (alpha = 1 is
  * the exponential default), slab K_ij ~ N(0, sigma^2), tilt |K|^delta. The
@@ -167,12 +166,10 @@ public:
     double saddle_ratio(double s1, double s2) const;
 
     /**
-     * Attach the absolute-moment surfaces. Once set (at a validated Gamma
-     * diagonal shape, Normal or Cauchy slab), log_zratio decomposes the
-     * mediating block into disjoint components and sums the per-component
-     * surface moments into (S1, S2) instead of the additive-counts saddle. The
-     * additive-counts saddle is served whenever the surface is absent or the
-     * cell is fenced (a non-unit Gamma diagonal shape, alpha != 1).
+     * Attach the absolute-moment surfaces. Once set, log_zratio decomposes
+     * the mediating block into disjoint components and sums the per-component
+     * surface moments into (S1, S2). Without a surface, and with mediation on,
+     * it uses the additive-counts saddle.
      */
     void set_surface(const SurfaceFamily& cn, const SurfaceFamily& bip) {
         surf_cn_ = cn;
@@ -186,26 +183,10 @@ public:
     bool has_surface() const { return has_surface_; }
 
     /**
-     * Switch the mediating correction off: log_zratio then returns the
-     * isolated-edge ratio log(psi0) for every edge, the value an edge with no
-     * mediating structure carries, and neither the surface nor the additive
-     * saddle runs.
-     *
-     * This is the deployed route past the top of the surface's validated shape
-     * range. It is not a degradation to "no correction": psi0 is the exact
-     * ratio for an unmediated edge, so the whole error is the mediation that is
-     * dropped, and at those shapes the Gamma diagonal concentrates the
-     * precision diagonal until mediation dies. MEASURED against block-Gibbs
-     * gold, the entire mediated correction is at most 2.84e-04 nats over the
-     * scored band (shapes 12, 15 and 20 at k = 42, plus k = 100 at the shape-12
-     * maximum), roughly a tenth of the 0.003-nat envelope the surface's own
-     * accuracy claims live in. The alternative -- the additive saddle -- is not
-     * bounded that way: it returns essentially zero on common-neighbour
-     * mediating blocks and discards the whole ratio.
-     *
-     * Scoped to eta <= 2, the range every gate in this program was measured on;
-     * mediation grows with eta, so R emits a notice past it (see
-     * zratio_mediation_off in R/zratio_surfaces.R, which owns the policy).
+     * Switches the mediating correction off. log_zratio then returns the
+     * isolated-edge ratio log(psi0) for every edge, and neither the surface nor
+     * the additive saddle runs. R sets this for a Gamma shape above
+     * .zratio_surface_shape_hi (zratio_mediation_off in R/zratio_surfaces.R).
      */
     void set_mediation_off(bool off) { mediation_off_ = off; }
     bool mediation_off() const { return mediation_off_; }

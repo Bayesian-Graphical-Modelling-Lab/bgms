@@ -93,11 +93,12 @@ run_sampler_ggm = function(spec) {
     zratio = zratio_spec_list(zc, gauge_sweeps = zratio_gauge_sweeps())
     # Build the absolute-moment surface once at the analysis's own (eta, delta)
     # and let the engine deploy it per component. eta is a build parameter, not
-    # a switch. The surface is built for the Normal and Cauchy slabs across the
-    # validated Gamma diagonal shape range. For a shape outside it the build
-    # returns NULL and the additive path is kept. This call alone makes that
-    # decision. The engine deploys whatever it is attached and does not re-test
-    # the shape.
+    # a switch. The surface is built for the Normal and Cauchy slabs and for a
+    # Gamma shape in [.zratio_surface_shape_lo, .zratio_surface_shape_hi]. For
+    # a shape outside it the build returns NULL, and the engine uses the
+    # additive path below the range and the isolated-edge ratio above it. This
+    # call alone makes that decision. The engine deploys whatever it is
+    # attached and does not re-test the shape.
     zratio = zratio_attach_surface(
       zratio, zc, d$num_variables,
       cores = zratio_surface_build_cores(s$cores),
