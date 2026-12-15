@@ -727,9 +727,7 @@ double ZRatioEngine::log_zratio(const arma::imat& G, int i, int j) {
     if (s2 <= 0.0) s2 = kS2Floor;
 
     // Additive saddle over (nCN, cne, bre), served from the persistent
-    // count-key cache. This is the hierarchical fence for the alpha != 1
-    // (Gamma-shape) cell; the alpha = 1 cell (Normal or Cauchy slab) is served
-    // by the surface branch above.
+    // count-key cache. Reached when no surface is attached and mediation is on.
     const std::uint64_t sig = pack_count_key(ncn, cne, bre);
     double a;
     auto it = cache_.find(sig);
