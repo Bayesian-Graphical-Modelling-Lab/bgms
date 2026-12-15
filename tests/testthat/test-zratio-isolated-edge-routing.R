@@ -1,11 +1,6 @@
-# Isolated-edge routing past the surface's validated shape range.
-#
-# Beyond .zratio_surface_shape_hi the mediating correction is switched off and
-# every edge is served log(psi0), the exact ratio for an edge with no mediating
-# structure. The alternative -- the additive saddle -- returns zero on
-# common-neighbour blocks and discards the whole ratio, so this is a strict
-# improvement, bounded by the measured mediation (2.84e-04 nats; see
-# zratio_mediation_off).
+# Isolated-edge routing above .zratio_surface_shape_hi. There the mediating
+# correction is switched off and every edge gets log(psi0), the ratio for an
+# edge with no mediating structure.
 #
 # CI-only on CRAN's clock (skip_heavy_guard_on_cran below; see helper-tiers.R).
 #

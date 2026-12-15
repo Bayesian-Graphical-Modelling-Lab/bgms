@@ -273,10 +273,6 @@ test_that("an analysis too small to anchor either family builds no surface", {
 })
 
 test_that("a non-unit shape gets a raised anchor budget", {
-  # The independence-Metropolis row update means the same nominal budget buys
-  # fewer effective sweeps, so the anchors are run longer off shape 1. The
-  # multiplier was resolved by matching measured anchor spread to the shape-1
-  # reference, not by 1 / acceptance.
   sweeps = function(alpha) bgms:::zratio_anchor_grids(40L, alpha)$cn$sweeps
   expect_equal(sweeps(2), 2L * sweeps(1))
   expect_equal(sweeps(0.5), 4L * sweeps(1))
