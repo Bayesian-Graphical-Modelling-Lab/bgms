@@ -196,13 +196,6 @@ zratio_cap_tier = function(jobs, cap, dens) {
   rbind(jobs, expand.grid(n = as.numeric(cap), d = dens))
 }
 
-# Block-Gibbs sweeps per anchor, by anchor size. Anchor cost scales ~ n^3 *
-# sweeps, so the large tiers run shorter chains; the fit denoises across
-# anchors, and the measured hull accuracy at the top tiers is unaffected.
-zratio_anchor_sweeps = function(n) {
-  ifelse(n >= 46, 600L, ifelse(n >= 32, 800L, 1000L))
-}
-
 # Gamma-shape deployment range for the absolute-moment surface. Outside it the
 # engine keeps the additive path. The surface is validated at three shapes --
 # 0.5, 1, and 2, each scored against block-Gibbs gold at eta 1 and 2 on both
@@ -325,12 +318,12 @@ zratio_anchor_grids = function(cap) {
   bip = zratio_cap_tier(bip[bip$n <= cap, , drop = FALSE], cap, dens = c(0.7, 1.0))
   bip = rbind(bip, bip)
 
-  # One sweeps rule for both families keeps the top tier affordable wherever
-  # the cap places it.
-  cn$sweeps = zratio_anchor_sweeps(cn$n)
-  bip$sweeps = zratio_anchor_sweeps(bip$n)
-
-  list(cn = cn, bip = bip)
+  # The cost of one anchor grows with n^3 times its sweeps, so the larger
+  # anchors get fewer sweeps. The rule is the same for both families.
+  lapply(list(cn = cn, bip = bip), function(grid) {
+    grid$sweeps = ifelse(grid$n >= 46, 600L, ifelse(grid$n >= 32, 800L, 1000L))
+    grid
+  })
 }
 
 # ------------------------------------------------------------------------------
