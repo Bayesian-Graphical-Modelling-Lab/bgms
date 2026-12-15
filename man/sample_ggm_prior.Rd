@@ -21,7 +21,8 @@ sample_ggm_prior(
   update_method = c("adaptive-metropolis", "gibbs"),
   edge_prior = NULL,
   apply_correction = TRUE,
-  zratio_diagnostics = TRUE
+  prior_normalizing_ratio_accuracy = TRUE,
+  zratio_diagnostics = lifecycle::deprecated()
 )
 }
 \arguments{
@@ -112,14 +113,17 @@ include the ratio of normalizing constants, so the standard conjugate
 updates of the hyperparameters need no correction), and for a Bernoulli
 edge prior (no hyperparameters to correct).}
 
-\item{zratio_diagnostics}{Logical (default \code{TRUE}). Only for
-\code{spec = "hierarchical"}: after sampling, run a few extra sweeps of
-edge moves in which the acceptance probability computed with the
-approximation is compared with the one computed with a Monte Carlo
+\item{prior_normalizing_ratio_accuracy}{Logical (default \code{TRUE}).
+Only for \code{spec = "hierarchical"}: after sampling, run a few extra
+sweeps of edge moves in which the acceptance probability computed with
+the approximation is compared with the one computed with a Monte Carlo
 estimate of the ratio, and attach the result (see
-\code{\link{summarize_zratio_gauge}}). Problems are printed when
-\code{verbose}. The number of extra sweeps is set by
-\code{options(bgms.zratio_gauge_sweeps)}.}
+\code{\link{summarize_prior_normalizing_ratio_accuracy}}). Problems are
+printed when \code{verbose}. The number of extra sweeps is set by
+\code{options(bgms.prior_normalizing_ratio_accuracy_sweeps)}.}
+
+\item{zratio_diagnostics}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use
+\code{prior_normalizing_ratio_accuracy}.}
 }
 \value{
 A list with components
@@ -153,10 +157,14 @@ probability.}
 \item{\code{allocations}}{Only with \code{sbm_prior()}: integer
 matrix (\code{n_samples x p}) of sampled cluster allocations
 (1-based).}
-\item{\code{zratio_diagnostics}}{Only with
-\code{spec = "hierarchical"} and \code{zratio_diagnostics = TRUE}:
-the result of that comparison, as returned by
-\code{\link{summarize_zratio_gauge}}.}
+\item{\code{prior_normalizing_ratio_accuracy}}{Only with
+\code{spec = "hierarchical"} and
+\code{prior_normalizing_ratio_accuracy = TRUE}: the result of that
+comparison, as returned by
+\code{\link{summarize_prior_normalizing_ratio_accuracy}}.}
+\item{\code{zratio_diagnostics}}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}}
+The same result under its old name, with the field names of bgms
+0.2.0.0.}
 }
 }
 \description{

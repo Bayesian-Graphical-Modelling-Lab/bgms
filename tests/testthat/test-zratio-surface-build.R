@@ -22,7 +22,6 @@ normal_surface = function(max_size) {
   if(is.null(surf_cache[[key]])) {
     surf_cache[[key]] = withr::with_options(
       list(
-        bgms.zratio_surface_cache = FALSE,
         bgms.correction_table_cache = FALSE
       ),
       bgms:::zratio_build_surfaces(
@@ -38,7 +37,6 @@ test_that("the built surface tracks the gold oracle far tighter than additive", 
   skip_on_cran()
   skip_unless_certification()
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE
   )
   zc = bgms:::zratio_constants(0.5 * log(12), 3)
@@ -96,7 +94,6 @@ test_that("the deployed route serves the surface at a non-unit shape", {
   # surface value -- not merely that it differs from the additive one, which
   # would still pass under any future half-wired state that perturbs additive.
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE
   )
   q = 12
@@ -151,7 +148,6 @@ test_that("the build fences shapes outside the validated range", {
   skip_on_cran()
   skip_unless_certification()
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE
   )
   # The deployment range is [.zratio_surface_shape_lo, .zratio_surface_shape_hi]
@@ -185,7 +181,6 @@ test_that("the build fences shapes outside the validated range", {
 
 test_that("the build announcement follows the caller, not just the option", {
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE,
     bgms.verbose = TRUE
   )
@@ -218,7 +213,6 @@ test_that("a dead anchor worker degrades to no surface, not an error", {
   # coerce the family to a character matrix. The documented failure mode is a
   # NULL return and the additive fallback.
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE,
     bgms.verbose = FALSE
   )
@@ -261,7 +255,6 @@ test_that("an analysis too small to anchor either family builds no surface", {
   expect_equal(nrow(bgms:::zratio_anchor_grids(3L)$bip), 0L)
 
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE
   )
   # The guard returns before any anchor runs, and only the cell's shape is read
@@ -310,7 +303,6 @@ test_that("the surface build is invariant to the core count", {
   # cost-sorted dynamic schedule must return bit-identical surfaces at any
   # core count.
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE
   )
   zc = bgms:::zratio_constants(0.5 * log(12), 3)
@@ -329,7 +321,6 @@ test_that("the socket-cluster build path matches the serial build", {
   # expect_identical; under R CMD check both sides are the same installed
   # binary. A scheduling or seeding bug would differ at O(1), not O(1e-8).
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE
   )
   # The workers load the INSTALLED bgms namespace, so this block needs bgms on
@@ -348,7 +339,7 @@ test_that("the socket-cluster build path matches the serial build", {
 
   zc = bgms:::zratio_constants(0.5 * log(12), 3)
   s1 = normal_surface(8L)
-  withr::local_options(bgms.zratio_surface_psock = TRUE)
+  withr::local_options(bgms.prior_normalizing_ratio_psock = TRUE)
   s2 = bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 2L)
   expect_equal(s1, s2, tolerance = 1e-8)
 })
@@ -357,7 +348,6 @@ test_that("the Cauchy slab builds and deploys its own surface cell", {
   skip_on_cran()
   skip_unless_certification()
   withr::local_options(
-    bgms.zratio_surface_cache = FALSE,
     bgms.correction_table_cache = FALSE
   )
   zc_c = bgms:::zratio_constants(0.5 * log(12), 3, slab = "cauchy")

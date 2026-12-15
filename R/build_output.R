@@ -334,8 +334,9 @@ build_output_bgm = function(spec, raw) {
   )
 
   # --- Z-ratio trust gauge (hierarchical graph-prior spec) ----------------------
-  # The gauge is on by default. options(bgms.zratio_gauge_sweeps = 0) switches
-  # it off, and the chains then carry no gauge output.
+  # The gauge is on by default.
+  # options(bgms.prior_normalizing_ratio_accuracy_sweeps = 0) switches it off,
+  # and the chains then carry no gauge output.
   if(!is.null(zratio_chains) && zratio_gauge_present(zratio_chains)) {
     # The harm channel takes the per-chain edge-inclusion probabilities from
     # the normalized chains and the edge prior from the spec.
@@ -364,10 +365,11 @@ build_output_bgm = function(spec, raw) {
         )
       }
     }
-    results$zratio_diag = summarize_zratio_gauge(
-      zratio_chains,
-      verbose = TRUE, harm_inputs = harm_inputs
-    )
+    results$prior_normalizing_ratio_accuracy =
+      summarize_prior_normalizing_ratio_accuracy(
+        zratio_chains,
+        verbose = TRUE, inclusion_probability_inputs = harm_inputs
+      )
   }
 
   # A fit that left the validated range of the surface, in shape or in block
@@ -386,7 +388,7 @@ build_output_bgm = function(spec, raw) {
   # trust gauge reported issues.
   if(isTRUE(getOption("bgms.verbose", TRUE)) &&
     (isTRUE(results$nuts_diag$has_issues) ||
-      isTRUE(results$zratio_diag$flagged))) {
+      isTRUE(results$prior_normalizing_ratio_accuracy$flagged))) {
     cat("See vignette('diagnostics') for guidance.\n")
   }
 

@@ -30,8 +30,7 @@ cores = as.integer(opt("cores", "12"))
 
 DELTA = 0.5 * log(12)
 SHAPES = c(0.5, 1, 2, 3, 5, 10)
-options(bgms.zratio_surface_cache = FALSE, bgms.correction_table_cache = FALSE,
-        bgms.verbose = FALSE)
+options(bgms.correction_table_cache = FALSE, bgms.verbose = FALSE)
 
 cat("=== arm 1: deployed route == surface path ===\n")
 id_rows = list()

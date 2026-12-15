@@ -312,7 +312,7 @@ coef.bgms = function(object, ...) {
 #' @export
 `$.bgms` = function(x, name) {
   if(inherits(x, "S7_object")) {
-    S7::prop(x, name)
+    fit_field(x, name)
   } else {
     if(startsWith(name, "posterior_summary_")) {
       cache = .subset2(x, "cache")
@@ -336,7 +336,7 @@ coef.bgms = function(object, ...) {
 `[[.bgms` = function(x, name, ...) {
   if(inherits(x, "S7_object")) {
     if(is.character(name)) {
-      S7::prop(x, name)
+      fit_field(x, name)
     } else {
       stop("numeric indexing is not supported for bgms objects")
     }
@@ -353,6 +353,29 @@ coef.bgms = function(object, ...) {
     }
     .subset2(x, name)
   }
+}
+
+
+# Returns the field `name` of an S7 fit. The field
+# prior_normalizing_ratio_accuracy can also be read under the deprecated name
+# zratio_diag, which gives a warning and the field names of bgms 0.2.0.0. A fit
+# saved with bgms 0.2.0.0 holds the field as zratio_diag, and it is read from
+# there for both names.
+fit_field = function(x, name) {
+  old = "zratio_diag"
+  new = "prior_normalizing_ratio_accuracy"
+  if(!identical(name, old) && !identical(name, new)) {
+    return(S7::prop(x, name))
+  }
+  if(identical(name, old)) {
+    lifecycle::deprecate_warn(
+      "0.2.0.1", I("`fit$zratio_diag`"),
+      I("`fit$prior_normalizing_ratio_accuracy`"),
+      user_env = parent.frame(2)
+    )
+  }
+  stored = if(!S7::prop_exists(x, new) && S7::prop_exists(x, old)) old else new
+  accuracy_field_names(S7::prop(x, stored), deprecated = identical(name, old))
 }
 
 

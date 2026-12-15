@@ -117,46 +117,46 @@ test_that("the harm channel computes the documented statistics", {
   E = 190
   th = 0.9
   pip = rep(th, E)
-  s = summarize_zratio_gauge(
+  s = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
-    harm_inputs = list(pip = list(pip), a = a, b = b)
+    inclusion_probability_inputs = list(pip = list(pip), a = a, b = b)
   )
   pc = s$per_chain
-  expect_equal(pc$se_se, sqrt(0.002^2 + 0.02^2 / 25))
+  expect_equal(pc$error_mean_se, sqrt(0.002^2 + 0.02^2 / 25))
   m_bar = th * (1 - th)
   theta_hat = (a + E * th) / (a + b + E)
   gain = E * m_bar / (theta_hat * (1 - theta_hat) * (a + b + E))
-  expect_equal(pc$amplification, 1 / (1 - min(gain, 0.98)))
-  expect_equal(pc$harm_pred, abs(0.05) * m_bar * pc$amplification)
+  expect_equal(pc$feedback_factor, 1 / (1 - min(gain, 0.98)))
+  expect_equal(pc$inclusion_probability_change, abs(0.05) * m_bar * pc$feedback_factor)
   # 0.05 nats, sensitivity 0.09, ~18x amplification: far over tolerance,
   # and resolved (|se_mean| = 0.05 > 2 * se_se).
-  expect_true(pc$harm_flag)
+  expect_true(pc$inclusion_probability_change_flag)
   expect_true(s$flagged)
 
   # Fixed inclusion probability: no feedback, amplification 1.
-  s_bern = summarize_zratio_gauge(
+  s_bern = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
-    harm_inputs = list(pip = list(pip), a = NULL, b = NULL)
+    inclusion_probability_inputs = list(pip = list(pip), a = NULL, b = NULL)
   )
-  expect_equal(s_bern$per_chain$amplification, 1)
-  expect_equal(s_bern$per_chain$harm_pred, 0.05 * m_bar)
+  expect_equal(s_bern$per_chain$feedback_factor, 1)
+  expect_equal(s_bern$per_chain$inclusion_probability_change, 0.05 * m_bar)
 
   # Unresolved se (large reference noise) must not flag regardless of size.
   gauge_noisy = gauge
   gauge_noisy$se_mcse = 0.2
-  s_noisy = summarize_zratio_gauge(
+  s_noisy = summarize_prior_normalizing_ratio_accuracy(
     list(list(zratio = list(gauge = gauge_noisy))),
     verbose = FALSE,
-    harm_inputs = list(pip = list(pip), a = a, b = b)
+    inclusion_probability_inputs = list(pip = list(pip), a = a, b = b)
   )
-  expect_false(s_noisy$per_chain$harm_flag)
+  expect_false(s_noisy$per_chain$inclusion_probability_change_flag)
 
   # No harm inputs: channel reports NA and never flags.
-  s_off = summarize_zratio_gauge(chains, verbose = FALSE)
-  expect_true(is.na(s_off$per_chain$harm_pred))
-  expect_false(s_off$per_chain$harm_flag)
+  s_off = summarize_prior_normalizing_ratio_accuracy(chains, verbose = FALSE)
+  expect_true(is.na(s_off$per_chain$inclusion_probability_change))
+  expect_false(s_off$per_chain$inclusion_probability_change_flag)
 
   # Unsupported edge priors disable the channel at the input builder.
   expect_null(zratio_harm_inputs(list(pip), "Stochastic-Block", a = 1, b = 1))
@@ -170,7 +170,9 @@ test_that("a flagged chain prints the choice before the advice to compare more m
     pair_m = c(4L, 38L)
   )
   out = capture.output(
-    summarize_zratio_gauge(list(list(zratio = list(gauge = gauge))))
+    summarize_prior_normalizing_ratio_accuracy(
+      list(list(zratio = list(gauge = gauge)))
+    )
   )
   txt = paste(out, collapse = " ")
 
@@ -184,7 +186,9 @@ test_that("a flagged chain prints the choice before the advice to compare more m
   expect_match(txt, "it is a different model")
   expect_match(txt, "graphs is not the edge prior")
   # The advice to compare more moves comes after it.
-  expect_match(txt, "raise options\\(bgms.zratio_gauge_sweeps\\)")
+  expect_match(
+    txt, "raise options\\(bgms.prior_normalizing_ratio_accuracy_sweeps\\)"
+  )
   expect_lt(
     regexpr("50 of 9,900 moves compared", txt, fixed = TRUE),
     regexpr("The choice is to accept", txt, fixed = TRUE)
@@ -201,16 +205,20 @@ test_that("a clean chain prints nothing", {
     flip_rate = 0.0001, noise_floor = 1e-4, se_mean = 0, se_sd = 0.02,
     se_mcse = 0.002, n_ent = 100, n_ref = 25, n_capped = 0, pair_m = c(3L, 5L)
   )
-  s = summarize_zratio_gauge(list(list(zratio = list(gauge = gauge))))
+  s = summarize_prior_normalizing_ratio_accuracy(
+    list(list(zratio = list(gauge = gauge)))
+  )
   expect_false(s$flagged)
   expect_equal(
     capture.output(
-      summarize_zratio_gauge(list(list(zratio = list(gauge = gauge))))
+      summarize_prior_normalizing_ratio_accuracy(
+        list(list(zratio = list(gauge = gauge)))
+      )
     ),
     character(0)
   )
-  expect_equal(s$per_chain$block_lo, 3L)
-  expect_equal(s$per_chain$block_hi, 5L)
+  expect_equal(s$per_chain$other_variables_min, 3L)
+  expect_equal(s$per_chain$other_variables_max, 5L)
 })
 
 # A 16-variable prior draw under a dense-leaning Beta-Bernoulli prior with no
@@ -225,7 +233,7 @@ biased_evidence_free_fit = function(shape) {
     precision_scale_prior = gamma_prior(shape = shape, rate = 6),
     spec = "hierarchical", edge_prior = beta_bernoulli_prior(9, 1),
     update_method = "gibbs",
-    zratio_diagnostics = TRUE, seed = 7L, verbose = FALSE
+    prior_normalizing_ratio_accuracy = TRUE, seed = 7L, verbose = FALSE
   )
 }
 
@@ -238,15 +246,18 @@ test_that("a known-biased evidence-free fit fires the harm channel", {
   # themselves unscored there, which is what the cell warns about; the fixture
   # is chosen for the kernel it reaches, not as a certified cell.
   f = suppressWarnings(biased_evidence_free_fit(0.4))
-  pc = f$zratio_diagnostics$per_chain
-  expect_true(is.finite(pc$se_mcse) && pc$se_mcse > 0)
-  expect_true(is.finite(pc$harm_pred))
-  expect_gt(pc$amplification, 5)
-  expect_gt(pc$harm_pred, f$zratio_diagnostics$harm_threshold)
-  expect_true(pc$harm_flag)
+  pc = f$prior_normalizing_ratio_accuracy$per_chain
+  expect_true(is.finite(pc$error_mean_mcse) && pc$error_mean_mcse > 0)
+  expect_true(is.finite(pc$inclusion_probability_change))
+  expect_gt(pc$feedback_factor, 5)
+  expect_gt(
+    pc$inclusion_probability_change,
+    f$prior_normalizing_ratio_accuracy$inclusion_probability_change_threshold
+  )
+  expect_true(pc$inclusion_probability_change_flag)
   # Rung 1 stays quiet: the coarse kernel is invisible on the flip rate, which
   # is why the harm channel is a separate one.
-  expect_lt(pc$flip_rate, 0.01)
+  expect_lt(pc$fraction_decisions_changed, 0.01)
 })
 
 test_that("the deployed surface holds that fixture under the harm threshold", {
@@ -258,10 +269,13 @@ test_that("the deployed surface holds that fixture under the harm threshold", {
   # five-fold and the flag correctly stays down. This is the harm channel's
   # negative control on a cell that is genuinely at risk.
   f = biased_evidence_free_fit(2)
-  pc = f$zratio_diagnostics$per_chain
-  expect_gt(pc$amplification, 5)
-  expect_lt(pc$harm_pred, f$zratio_diagnostics$harm_threshold)
-  expect_false(pc$harm_flag)
+  pc = f$prior_normalizing_ratio_accuracy$per_chain
+  expect_gt(pc$feedback_factor, 5)
+  expect_lt(
+    pc$inclusion_probability_change,
+    f$prior_normalizing_ratio_accuracy$inclusion_probability_change_threshold
+  )
+  expect_false(pc$inclusion_probability_change_flag)
 })
 
 test_that("the harm channel weights errors by per-edge sensitivity", {
@@ -280,10 +294,10 @@ test_that("the harm channel weights errors by per-edge sensitivity", {
   E = 190
   th = 0.9
   pip = rep(th, E)
-  s = summarize_zratio_gauge(
+  s = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
-    harm_inputs = list(pip = list(pip), a = a, b = b)
+    inclusion_probability_inputs = list(pip = list(pip), a = a, b = b)
   )
   pc = s$per_chain
 
@@ -291,31 +305,31 @@ test_that("the harm channel weights errors by per-edge sensitivity", {
   theta_hat = (a + E * th) / (a + b + E)
   gain = E * m / (theta_hat * (1 - theta_hat) * (a + b + E))
   A = 1 / (1 - min(gain, 0.98))
-  expect_equal(pc$kappa, m * A)
+  expect_equal(pc$change_per_unit_error, m * A)
   x = m * c(0.05, 0.03, 0.05)
-  expect_equal(pc$harm_pred, abs(mean(x)) * A)
+  expect_equal(pc$inclusion_probability_change, abs(mean(x)) * A)
   # Resolution gate: cluster-robust spread + reference noise.
   cr = ((sum(x[c(1, 3)]) - 2 * mean(x))^2 + (x[2] - mean(x))^2) / 9
   noise2 = sum((m * 0.002)^2 * 3) / 9
   expect_true(abs(mean(x)) > 2 * sqrt(cr + noise2))
-  expect_true(pc$harm_flag)
+  expect_true(pc$inclusion_probability_change_flag)
 
   # Heterogeneous sensitivities: errors on pinned edges must not count.
   pip2 = rep(th, E)
   pip2[1] = 0.999 # edge (0,1) pinned: m_e ~ 0
-  s2 = summarize_zratio_gauge(
+  s2 = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
-    harm_inputs = list(pip = list(pip2), a = a, b = b)
+    inclusion_probability_inputs = list(pip = list(pip2), a = a, b = b)
   )
   m1 = 0.999 * (1 - 0.999)
   m2 = th * (1 - th)
   x2 = c(m1 * 0.05, m2 * 0.03, m1 * 0.05)
   expect_equal(
-    s2$per_chain$harm_pred,
-    abs(mean(x2)) * s2$per_chain$amplification
+    s2$per_chain$inclusion_probability_change,
+    abs(mean(x2)) * s2$per_chain$feedback_factor
   )
-  expect_lt(s2$per_chain$harm_pred, pc$harm_pred)
+  expect_lt(s2$per_chain$inclusion_probability_change, pc$inclusion_probability_change)
 })
 
 test_that("the extrapolation notice is graceful, gated, and back-compatible", {
@@ -354,14 +368,17 @@ test_that("the harm channel maps audit records onto the correct edge", {
   )
   pip = numeric(21)
   pip[12] = 0.5
-  res = summarize_zratio_gauge(
+  res = summarize_prior_normalizing_ratio_accuracy(
     list(list(zratio = list(gauge = g))),
-    verbose = FALSE, harm_inputs = list(pip = list(pip))
+    verbose = FALSE, inclusion_probability_inputs = list(pip = list(pip))
   )
   # m = 0.5 * 0.5 on the audited edge, se = 0.2, amplification 1 (no a/b):
   # harm_pred = 0.25 * 0.2 = 0.05, resolved and above the 0.02 threshold.
-  expect_equal(res$per_chain$harm_pred, 0.05, tolerance = 1e-12)
-  expect_true(res$per_chain$harm_flag)
+  expect_equal(
+    res$per_chain$inclusion_probability_change, 0.05,
+    tolerance = 1e-12
+  )
+  expect_true(res$per_chain$inclusion_probability_change_flag)
 })
 
 test_that("harm inputs stay aligned when a chain has no gauge output", {
@@ -375,24 +392,30 @@ test_that("harm inputs stay aligned when a chain has no gauge output", {
   )
   pip2 = numeric(21)
   pip2[12] = 0.5
-  res = summarize_zratio_gauge(
+  res = summarize_prior_normalizing_ratio_accuracy(
     list(list(), list(zratio = list(gauge = g))),
     verbose = FALSE,
-    harm_inputs = list(pip = list(numeric(21), pip2))
+    inclusion_probability_inputs = list(pip = list(numeric(21), pip2))
   )
   expect_equal(nrow(res$per_chain), 1L)
   expect_equal(res$per_chain$chain, 2L)
-  expect_equal(res$per_chain$harm_pred, 0.05, tolerance = 1e-12)
+  expect_equal(
+    res$per_chain$inclusion_probability_change, 0.05,
+    tolerance = 1e-12
+  )
 })
 
 test_that("a mixed hierarchical fit reports harm, not NA (F-022)", {
   skip_on_cran()
-  # The mixed builder used to call summarize_zratio_gauge() without
-  # harm_inputs, so harm_pred, amplification and kappa were permanently NA on
-  # every mixed fit -- the gauge's second channel was dead on that path. The
+  # The mixed builder used to call
+  # summarize_prior_normalizing_ratio_accuracy() without harm_inputs, so
+  # harm_pred, amplification and kappa were permanently NA on every mixed
+  # fit -- the gauge's second channel was dead on that path. The
   # fixture is dense-leaning and evidence-free on the continuous block so the
   # audit stream is non-empty in a couple of seconds.
-  withr::local_options(bgms.zratio_gauge_sweeps = 2L, bgms.verbose = FALSE)
+  withr::local_options(
+    bgms.prior_normalizing_ratio_accuracy_sweeps = 2L, bgms.verbose = FALSE
+  )
   set.seed(11)
   n = 50
   x = cbind(
@@ -411,15 +434,15 @@ test_that("a mixed hierarchical fit reports harm, not NA (F-022)", {
     display_progress = "none", verbose = FALSE
   )
 
-  pc = fit$zratio_diag$per_chain
-  expect_gt(pc$n_ref, 0L)
-  expect_true(is.finite(pc$harm_pred))
-  expect_true(is.finite(pc$amplification))
-  expect_true(is.finite(pc$kappa))
+  pc = fit$prior_normalizing_ratio_accuracy$per_chain
+  expect_gt(pc$n_compared, 0L)
+  expect_true(is.finite(pc$inclusion_probability_change))
+  expect_true(is.finite(pc$feedback_factor))
+  expect_true(is.finite(pc$change_per_unit_error))
   # The Beta-Bernoulli feedback is real on this fixture, so the wiring is
   # visibly doing something rather than passing a degenerate pool through.
-  expect_gt(pc$amplification, 1)
-  expect_false(is.na(pc$harm_flag))
+  expect_gt(pc$feedback_factor, 1)
+  expect_false(is.na(pc$inclusion_probability_change_flag))
 })
 
 test_that("the harm pool can be wider than the audited block", {
@@ -439,14 +462,15 @@ test_that("the harm pool can be wider than the audited block", {
   audited = rep(th, 10L) # 5 continuous variables
   pool = rep(th, 45L) # plus 5 discrete: the whole mixed graph
 
-  narrow = summarize_zratio_gauge(
-    chains,
-    verbose = FALSE, harm_inputs = list(pip = list(audited), a = a, b = b)
-  )
-  wide = summarize_zratio_gauge(
+  narrow = summarize_prior_normalizing_ratio_accuracy(
     chains,
     verbose = FALSE,
-    harm_inputs = list(
+    inclusion_probability_inputs = list(pip = list(audited), a = a, b = b)
+  )
+  wide = summarize_prior_normalizing_ratio_accuracy(
+    chains,
+    verbose = FALSE,
+    inclusion_probability_inputs = list(
       pip = list(audited), a = a, b = b, pool_pip = list(pool)
     )
   )
@@ -457,23 +481,26 @@ test_that("the harm pool can be wider than the audited block", {
     E * m / (theta_hat * (1 - theta_hat) * (a + b + E))
   }
   amp_of = function(E) 1 / (1 - min(gain_of(E), 0.98))
-  expect_equal(narrow$per_chain$amplification, amp_of(10L))
-  expect_equal(wide$per_chain$amplification, amp_of(45L))
-  expect_gt(wide$per_chain$amplification, narrow$per_chain$amplification)
+  expect_equal(narrow$per_chain$feedback_factor, amp_of(10L))
+  expect_equal(wide$per_chain$feedback_factor, amp_of(45L))
+  expect_gt(wide$per_chain$feedback_factor, narrow$per_chain$feedback_factor)
 
   # The numerator is still weighted by the AUDITED edge's sensitivity, so the
   # two differ by the amplification alone.
   expect_equal(
-    wide$per_chain$harm_pred / narrow$per_chain$harm_pred,
+    wide$per_chain$inclusion_probability_change /
+      narrow$per_chain$inclusion_probability_change,
     amp_of(45L) / amp_of(10L)
   )
   # Omitting pool_pip must leave the GGM path exactly as it was.
   expect_equal(
     narrow$per_chain,
-    summarize_zratio_gauge(
+    summarize_prior_normalizing_ratio_accuracy(
       chains,
       verbose = FALSE,
-      harm_inputs = list(pip = list(audited), a = a, b = b, pool_pip = NULL)
+      inclusion_probability_inputs = list(
+        pip = list(audited), a = a, b = b, pool_pip = NULL
+      )
     )$per_chain
   )
 })
@@ -481,10 +508,11 @@ test_that("the harm pool can be wider than the audited block", {
 test_that("the prior sampler resolves gauge sweeps from the option (F-103)", {
   skip_on_cran()
   # sample_ggm_prior() hardwired 2 sweeps while the deployed path resolved
-  # options(bgms.zratio_gauge_sweeps) through zratio_gauge_sweeps(). The two
-  # now share one resolution, so an audit measured on the prior chain describes
-  # the audit a deployed fit performs. zratio_diagnostics stays the on/off
-  # switch: it is not the precision.
+  # options(bgms.prior_normalizing_ratio_accuracy_sweeps) through
+  # zratio_gauge_sweeps(). The two now share one resolution, so an audit
+  # measured on the prior chain describes
+  # the audit a deployed fit performs. prior_normalizing_ratio_accuracy stays
+  # the on/off switch: it is not the precision.
   prior_fit = function(...) {
     sample_ggm_prior(
       p = 10L, n_samples = 200L, n_warmup = 100L,
@@ -495,8 +523,9 @@ test_that("the prior sampler resolves gauge sweeps from the option (F-103)", {
     )
   }
   n_ref_at = function(sweeps) {
-    withr::local_options(bgms.zratio_gauge_sweeps = sweeps)
-    prior_fit(zratio_diagnostics = TRUE)$zratio_diagnostics$per_chain$n_ref
+    withr::local_options(bgms.prior_normalizing_ratio_accuracy_sweeps = sweeps)
+    f = prior_fit(prior_normalizing_ratio_accuracy = TRUE)
+    f$prior_normalizing_ratio_accuracy$per_chain$n_compared
   }
 
   # The gauge references at most a fixed number of pairs per sweep, so a
@@ -506,6 +535,7 @@ test_that("the prior sampler resolves gauge sweeps from the option (F-103)", {
   expect_equal(n_ref_at(6L), 6L * n_ref_at(1L))
 
   # The on/off switch still wins over the option.
-  withr::local_options(bgms.zratio_gauge_sweeps = 6L)
-  expect_null(prior_fit(zratio_diagnostics = FALSE)$zratio_diagnostics)
+  withr::local_options(bgms.prior_normalizing_ratio_accuracy_sweeps = 6L)
+  off = prior_fit(prior_normalizing_ratio_accuracy = FALSE)
+  expect_null(off$prior_normalizing_ratio_accuracy)
 })

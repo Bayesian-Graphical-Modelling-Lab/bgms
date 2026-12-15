@@ -290,7 +290,7 @@ test_that("the collapse notice fires on the counters and is silent otherwise", {
   expect_match(txt, "common neighbours involved was 21")
   expect_match(txt, "1,400 in the whole run")
   expect_match(txt, "made without the ratio")
-  expect_match(txt, "summarize_zratio_gauge")
+  expect_match(txt, "summarize_prior_normalizing_ratio_accuracy")
 
   # Warmup-only: the sampler starts from a complete graph, so an oversized
   # block early on says nothing about the posterior. Reporting that as though

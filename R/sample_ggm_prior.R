@@ -116,14 +116,16 @@
 #'   include the ratio of normalizing constants, so the standard conjugate
 #'   updates of the hyperparameters need no correction), and for a Bernoulli
 #'   edge prior (no hyperparameters to correct).
-#' @param zratio_diagnostics Logical (default \code{TRUE}). Only for
-#'   \code{spec = "hierarchical"}: after sampling, run a few extra sweeps of
-#'   edge moves in which the acceptance probability computed with the
-#'   approximation is compared with the one computed with a Monte Carlo
+#' @param prior_normalizing_ratio_accuracy Logical (default \code{TRUE}).
+#'   Only for \code{spec = "hierarchical"}: after sampling, run a few extra
+#'   sweeps of edge moves in which the acceptance probability computed with
+#'   the approximation is compared with the one computed with a Monte Carlo
 #'   estimate of the ratio, and attach the result (see
-#'   \code{\link{summarize_zratio_gauge}}). Problems are printed when
-#'   \code{verbose}. The number of extra sweeps is set by
-#'   \code{options(bgms.zratio_gauge_sweeps)}.
+#'   \code{\link{summarize_prior_normalizing_ratio_accuracy}}). Problems are
+#'   printed when \code{verbose}. The number of extra sweeps is set by
+#'   \code{options(bgms.prior_normalizing_ratio_accuracy_sweeps)}.
+#' @param zratio_diagnostics `r lifecycle::badge("deprecated")` Use
+#'   \code{prior_normalizing_ratio_accuracy}.
 #' @param delta Non-negative numeric, or \code{NULL} for the dimension-
 #'   adaptive default. Determinant-tilt exponent: multiplies the prior
 #'   by \eqn{|K|^{\delta}}, softly repelling the chain from the
@@ -165,10 +167,14 @@
 #'     \item{\code{allocations}}{Only with \code{sbm_prior()}: integer
 #'       matrix (\code{n_samples x p}) of sampled cluster allocations
 #'       (1-based).}
-#'     \item{\code{zratio_diagnostics}}{Only with
-#'       \code{spec = "hierarchical"} and \code{zratio_diagnostics = TRUE}:
-#'       the result of that comparison, as returned by
-#'       \code{\link{summarize_zratio_gauge}}.}
+#'     \item{\code{prior_normalizing_ratio_accuracy}}{Only with
+#'       \code{spec = "hierarchical"} and
+#'       \code{prior_normalizing_ratio_accuracy = TRUE}: the result of that
+#'       comparison, as returned by
+#'       \code{\link{summarize_prior_normalizing_ratio_accuracy}}.}
+#'     \item{\code{zratio_diagnostics}}{`r lifecycle::badge("deprecated")`
+#'       The same result under its old name, with the field names of bgms
+#'       0.2.0.0.}
 #'   }
 #'
 #' @seealso \code{\link{cauchy_prior}}, \code{\link{normal_prior}},
@@ -214,7 +220,8 @@ sample_ggm_prior = function(
   update_method = c("adaptive-metropolis", "gibbs"),
   edge_prior = NULL,
   apply_correction = TRUE,
-  zratio_diagnostics = TRUE
+  prior_normalizing_ratio_accuracy = TRUE,
+  zratio_diagnostics = lifecycle::deprecated()
 ) {
   spec = match.arg(spec)
   update_method = match.arg(update_method)
@@ -229,6 +236,13 @@ sample_ggm_prior = function(
         "value is ignored."
       )
     )
+  }
+  if(lifecycle::is_present(zratio_diagnostics)) {
+    lifecycle::deprecate_warn(
+      "0.2.0.1", "sample_ggm_prior(zratio_diagnostics = )",
+      "sample_ggm_prior(prior_normalizing_ratio_accuracy = )"
+    )
+    prior_normalizing_ratio_accuracy = zratio_diagnostics
   }
   ep = if(is.null(edge_prior)) {
     NULL
@@ -246,9 +260,10 @@ sample_ggm_prior = function(
     is.na(apply_correction)) {
     stop("'apply_correction' must be TRUE or FALSE.")
   }
-  if(!is.logical(zratio_diagnostics) || length(zratio_diagnostics) != 1L ||
-    is.na(zratio_diagnostics)) {
-    stop("'zratio_diagnostics' must be TRUE or FALSE.")
+  if(!is.logical(prior_normalizing_ratio_accuracy) ||
+    length(prior_normalizing_ratio_accuracy) != 1L ||
+    is.na(prior_normalizing_ratio_accuracy)) {
+    stop("'prior_normalizing_ratio_accuracy' must be TRUE or FALSE.")
   }
   validate_integer(p, "p", min_value = 2L)
   validate_integer(n_samples, "n_samples", min_value = 1L)
@@ -346,21 +361,25 @@ sample_ggm_prior = function(
       slab = ip$interaction_prior_type
     )
     # Audit precision comes from the same place as on the deployed path
-    # (F-103): options(bgms.zratio_gauge_sweeps), resolved by
-    # zratio_gauge_sweeps(). zratio_diagnostics stays the on/off switch here,
-    # so FALSE is still 0 sweeps regardless of the option.
+    # (F-103): options(bgms.prior_normalizing_ratio_accuracy_sweeps), resolved
+    # by zratio_gauge_sweeps(). prior_normalizing_ratio_accuracy stays the
+    # on/off switch here, so FALSE is still 0 sweeps regardless of the option.
     zratio = zratio_spec_list(
       zc,
-      gauge_sweeps = if(isTRUE(zratio_diagnostics)) zratio_gauge_sweeps() else 0L
+      gauge_sweeps = if(isTRUE(prior_normalizing_ratio_accuracy)) {
+        zratio_gauge_sweeps()
+      } else {
+        0L
+      }
     )
     # Deploy the same absolute-moment surface the posterior chain uses, so the
     # prior chain (SBC reference) carries an identical per-edge correction. A
     # fallback is not announced, because the SBC reference must not add console
     # noise to the loop.
     # The prior chain is single-threaded, so the build gets one worker unless
-    # options(bgms.zratio_surface_cores) says otherwise. The worker count is
-    # passed explicitly because this is the one caller with no `cores` of its
-    # own to pass on. Without it, the option alone would decide.
+    # options(bgms.prior_normalizing_ratio_cores) says otherwise. The worker
+    # count is passed explicitly because this is the one caller with no `cores`
+    # of its own to pass on. Without it, the option alone would decide.
     zratio = zratio_attach_surface(
       zratio, zc, p,
       cores = zratio_surface_build_cores(fit_cores = 1L)
@@ -455,16 +474,24 @@ sample_ggm_prior = function(
   if(!is.null(results[[1L]]$allocation_samples)) {
     out$allocations = t(results[[1L]]$allocation_samples)
   }
-  if(spec == "hierarchical" && isTRUE(zratio_diagnostics)) {
+  if(spec == "hierarchical" && isTRUE(prior_normalizing_ratio_accuracy)) {
     harm_inputs = zratio_harm_inputs(
       list(colMeans(gamma_offdiag)), ep$edge_prior,
       a = ep$beta_bernoulli_alpha, b = ep$beta_bernoulli_beta
     )
-    out$zratio_diagnostics = summarize_zratio_gauge(
-      results,
-      verbose = verbose, harm_inputs = harm_inputs
+    out$prior_normalizing_ratio_accuracy =
+      summarize_prior_normalizing_ratio_accuracy(
+        results,
+        verbose = verbose, inclusion_probability_inputs = harm_inputs
+      )
+    # The result is also returned under the deprecated name, with the field
+    # names of bgms 0.2.0.0.
+    out$zratio_diagnostics = accuracy_field_names(
+      out$prior_normalizing_ratio_accuracy,
+      deprecated = TRUE
     )
-    if(isTRUE(verbose) && isTRUE(out$zratio_diagnostics$flagged)) {
+    if(isTRUE(verbose) &&
+      isTRUE(out$prior_normalizing_ratio_accuracy$flagged)) {
       cat("See vignette('diagnostics') for guidance.\n")
     }
   }

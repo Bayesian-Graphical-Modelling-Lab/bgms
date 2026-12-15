@@ -32,6 +32,6 @@ Other diagnostics:
 \code{\link[=plot.bgms_calibration]{plot.bgms_calibration()}},
 \code{\link[=print.bgms_calibration]{print.bgms_calibration()}},
 \code{\link[=prior_sensitivity_check]{prior_sensitivity_check()}},
-\code{\link[=summarize_zratio_gauge]{summarize_zratio_gauge()}}
+\code{\link[=summarize_prior_normalizing_ratio_accuracy]{summarize_prior_normalizing_ratio_accuracy()}}
 }
 \concept{diagnostics}
