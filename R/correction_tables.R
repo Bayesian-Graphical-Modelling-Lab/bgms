@@ -562,7 +562,7 @@ correction_cache_dir = function() {
 # builder settings, and the package version.
 #
 # The version is part of the key on the same convention as the Z-ratio
-# surface cache (zratio_surface_cache_key): the sweep that builds the
+# surface cache (the key in zratio_build_surfaces): the sweep that builds the
 # table is code, so a release that changes it must not be served an
 # earlier version's table out of the shared cache directory. Files
 # under an older key are simply never read again.

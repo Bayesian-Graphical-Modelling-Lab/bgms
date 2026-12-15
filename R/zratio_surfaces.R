@@ -16,59 +16,6 @@
 # oracle (zratio_block_oracle_moments). Short chains suffice: the low-order fit
 # denoises the Monte-Carlo noise across anchors.
 
-# Random connected graph on nn nodes with ne edges: a random spanning tree
-# (uniform attachment over a permutation) plus extra edges filled at random.
-zratio_rand_conn_graph = function(nn, ne, seed) {
-  set.seed(seed)
-  adj = matrix(0L, nn, nn)
-  perm = sample(nn)
-  for(i in seq_len(nn)[-1]) {
-    j = perm[if(i == 2) 1 else sample(i - 1, 1)]
-    adj[perm[i], j] = adj[j, perm[i]] = 1L
-  }
-  extra = ne - (nn - 1)
-  if(extra > 0) {
-    avail = which(upper.tri(adj) & adj == 0)
-    pick = if(length(avail) == 1) avail else sample(avail, min(extra, length(avail)))
-    adj[pick] = 1L
-    adj = pmax(adj, t(adj))
-  }
-  adj
-}
-
-# Random connected bipartite graph (na_ x nb_) with ne edges; returns the full
-# (na_ + nb_) adjacency and the side membership vector.
-zratio_rand_conn_bip = function(na_, nb_, ne, seed) {
-  set.seed(seed)
-  bip = matrix(0L, na_, nb_)
-  conn_a = 1
-  conn_b = 1
-  bip[1, 1] = 1L
-  rest = c(if(na_ > 1) paste0("a", 2:na_), if(nb_ > 1) paste0("b", 2:nb_))
-  for(nd in sample(rest)) {
-    if(startsWith(nd, "a")) {
-      i = as.integer(substring(nd, 2))
-      bip[i, sample(conn_b, 1)] = 1L
-      conn_a = c(conn_a, i)
-    } else {
-      j = as.integer(substring(nd, 2))
-      bip[sample(conn_a, 1), j] = 1L
-      conn_b = c(conn_b, j)
-    }
-  }
-  extra = ne - sum(bip)
-  if(extra > 0) {
-    avail = which(bip == 0)
-    pick = if(length(avail) == 1) avail else sample(avail, min(extra, length(avail)))
-    bip[pick] = 1L
-  }
-  adj = rbind(
-    cbind(matrix(0L, na_, na_), bip),
-    cbind(t(bip), matrix(0L, nb_, nb_))
-  )
-  list(adj = adj, aside = c(rep(TRUE, na_), rep(FALSE, nb_)))
-}
-
 # One CN-cluster anchor: a random connected graph at (size, density), all nodes
 # common neighbours (adjacent to both endpoints), moments from the oracle. The
 # cell's Gamma shape is passed to the oracle: it selects the independence-
@@ -76,7 +23,22 @@ zratio_rand_conn_bip = function(na_, nb_, ne, seed) {
 # exponential shape while the constants carry the cell's own.
 zratio_anchor_cn = function(n, dens, zc, sweeps, burn, seed) {
   e = max(n - 1, round(dens * choose(n, 2)))
-  adj = zratio_rand_conn_graph(n, e, seed)
+  # A random connected graph on n nodes with e edges: a random spanning tree
+  # (uniform attachment over a permutation) plus extra edges filled at random.
+  set.seed(seed)
+  adj = matrix(0L, n, n)
+  perm = sample(n)
+  for(i in seq_len(n)[-1]) {
+    j = perm[if(i == 2) 1 else sample(i - 1, 1)]
+    adj[perm[i], j] = adj[j, perm[i]] = 1L
+  }
+  extra = e - (n - 1)
+  if(extra > 0) {
+    avail = which(upper.tri(adj) & adj == 0)
+    pick = if(length(avail) == 1) avail else sample(avail, min(extra, length(avail)))
+    adj[pick] = 1L
+    adj = pmax(adj, t(adj))
+  }
   all_rows = 0:(n - 1)
   r = zratio_block_oracle_moments(
     adj, all_rows, all_rows, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
@@ -97,12 +59,40 @@ zratio_anchor_bip = function(n, dens, zc, sweeps, burn, seed) {
     return(NULL)
   }
   e = min(max(round(dens * na_ * nb_), n - 1), na_ * nb_)
-  bp = zratio_rand_conn_bip(na_, nb_, e, seed)
-  ee = sum(bp$adj) / 2
-  si = which(bp$aside) - 1
-  sj = which(!bp$aside) - 1
+  # A random connected bipartite graph (na_ x nb_) with e edges, as the full
+  # (na_ + nb_) adjacency matrix.
+  set.seed(seed)
+  bip = matrix(0L, na_, nb_)
+  conn_a = 1
+  conn_b = 1
+  bip[1, 1] = 1L
+  rest = c(if(na_ > 1) paste0("a", 2:na_), if(nb_ > 1) paste0("b", 2:nb_))
+  for(nd in sample(rest)) {
+    if(startsWith(nd, "a")) {
+      i = as.integer(substring(nd, 2))
+      bip[i, sample(conn_b, 1)] = 1L
+      conn_a = c(conn_a, i)
+    } else {
+      j = as.integer(substring(nd, 2))
+      bip[sample(conn_a, 1), j] = 1L
+      conn_b = c(conn_b, j)
+    }
+  }
+  extra = e - sum(bip)
+  if(extra > 0) {
+    avail = which(bip == 0)
+    pick = if(length(avail) == 1) avail else sample(avail, min(extra, length(avail)))
+    bip[pick] = 1L
+  }
+  adj = rbind(
+    cbind(matrix(0L, na_, na_), bip),
+    cbind(t(bip), matrix(0L, nb_, nb_))
+  )
+  ee = sum(adj) / 2
+  si = seq_len(na_) - 1
+  sj = na_ + seq_len(nb_) - 1
   r = zratio_block_oracle_moments(
-    bp$adj, si, sj, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
+    adj, si, sj, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
     zc$delta, zc$eta, as.integer(sweeps), as.integer(burn), seed,
     slab_cauchy = identical(zc$slab, "cauchy"), alpha = zc$alpha
   )
@@ -158,20 +148,6 @@ zratio_fit_surface_family = function(anchors) {
 # skipped across sessions.
 .zratio_surface_cache = new.env(parent = emptyenv())
 
-zratio_surface_cache_key = function(zc, max_size, seed0) {
-  # The package version is part of the key: a release that changes the anchor
-  # grids, the basis, or the fit must not be served a surface cached by an
-  # earlier version (the one-time rebuild per cell is seconds). The vN tag
-  # carries the same guarantee within a version, and is bumped whenever the
-  # grids or the fit change during development.
-  sprintf(
-    "zratio_surf_v2_%s_delta%.8g_eta%.8g_alpha%.8g_%s_ms%d_sd%d",
-    as.character(utils::packageVersion("bgms")),
-    as.numeric(zc$delta), as.numeric(zc$eta), as.numeric(zc$alpha),
-    as.character(zc$slab), as.integer(max_size), as.integer(seed0)
-  )
-}
-
 # ------------------------------------------------------------------------------
 # zratio_cap_tier
 # ------------------------------------------------------------------------------
@@ -194,13 +170,6 @@ zratio_cap_tier = function(jobs, cap, dens) {
     return(jobs)
   }
   rbind(jobs, expand.grid(n = as.numeric(cap), d = dens))
-}
-
-# Block-Gibbs sweeps per anchor, by anchor size. Anchor cost scales ~ n^3 *
-# sweeps, so the large tiers run shorter chains; the fit denoises across
-# anchors, and the measured hull accuracy at the top tiers is unaffected.
-zratio_anchor_sweeps = function(n) {
-  ifelse(n >= 46, 600L, ifelse(n >= 32, 800L, 1000L))
 }
 
 # Gamma-shape deployment range for the absolute-moment surface. Outside it the
@@ -287,14 +256,6 @@ zratio_mediation_off = function(zc) {
   isTRUE(zc$alpha > .zratio_surface_shape_hi)
 }
 
-# Sweep multiplier restoring the shape-1 anchor Monte-Carlo error at a non-unit
-# shape, resolved by matching measured across-seed anchor spread rather than by
-# the 1/acceptance heuristic (which understates the cost, since a rejected row
-# repeats the previous state and leaves autocorrelation behind).
-zratio_anchor_shape_multiplier = function(alpha) {
-  if(abs(alpha - 1) < 1e-12) 1L else if(alpha < 1) 4L else 2L
-}
-
 # ------------------------------------------------------------------------------
 # zratio_anchor_grids
 # ------------------------------------------------------------------------------
@@ -303,11 +264,12 @@ zratio_anchor_shape_multiplier = function(alpha) {
 # engine meets live, a low-density tail at small sizes, and two replicates
 # throughout (the low-order fit denoises the Monte-Carlo noise across anchors).
 #
-# @param cap  Largest anchor size for this build.
+# @param cap    Largest anchor size for this build.
+# @param alpha  Gamma shape of the prior on the precision diagonal.
 #
 # Returns: list(cn = <grid>, bip = <grid>), columns n, d, sweeps.
 # ------------------------------------------------------------------------------
-zratio_anchor_grids = function(cap) {
+zratio_anchor_grids = function(cap, alpha) {
   cn = rbind(
     expand.grid(n = c(4, 6, 8, 10, 12, 15, 18, 22, 26, 30), d = c(0.7, 0.8, 0.9, 1.0)),
     expand.grid(n = c(3, 4), d = c(0.5, 0.7, 0.85, 1.0)),
@@ -325,12 +287,17 @@ zratio_anchor_grids = function(cap) {
   bip = zratio_cap_tier(bip[bip$n <= cap, , drop = FALSE], cap, dens = c(0.7, 1.0))
   bip = rbind(bip, bip)
 
-  # One sweeps rule for both families keeps the top tier affordable wherever
-  # the cap places it.
-  cn$sweeps = zratio_anchor_sweeps(cn$n)
-  bip$sweeps = zratio_anchor_sweeps(bip$n)
-
-  list(cn = cn, bip = bip)
+  # The cost of one anchor grows with n^3 times its sweeps, so the larger
+  # anchors get fewer sweeps. A non-unit shape samples its anchors through an
+  # independence-Metropolis step, so the same nominal budget buys fewer
+  # effective sweeps, and the sweeps are multiplied by a factor for the shape.
+  # Both rules are the same for the two families.
+  shape_factor = if(abs(alpha - 1) < 1e-12) 1L else if(alpha < 1) 4L else 2L
+  lapply(list(cn = cn, bip = bip), function(grid) {
+    by_size = ifelse(grid$n >= 46, 600L, ifelse(grid$n >= 32, 800L, 1000L))
+    grid$sweeps = shape_factor * by_size
+    grid
+  })
 }
 
 # ------------------------------------------------------------------------------
@@ -352,7 +319,7 @@ zratio_anchor_grids = function(cap) {
 # Returns: TRUE when either family's grid is empty.
 # ------------------------------------------------------------------------------
 zratio_anchor_grids_empty = function(cap) {
-  grids = zratio_anchor_grids(cap)
+  grids = zratio_anchor_grids(cap, alpha = 1)
   nrow(grids$cn) == 0L || nrow(grids$bip) == 0L
 }
 
@@ -402,7 +369,16 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   use_cache = correction_cache_enabled()
   cache_file = NULL
   if(use_cache) {
-    key = zratio_surface_cache_key(zc, cap, seed0)
+    # The package version is part of the key: a release that changes the anchor
+    # grids, the basis, or the fit must not be served a surface cached by an
+    # earlier version. The vN tag does the same within a version, and is raised
+    # whenever the grids or the fit change during development.
+    key = sprintf(
+      "zratio_surf_v2_%s_delta%.8g_eta%.8g_alpha%.8g_%s_ms%d_sd%d",
+      as.character(utils::packageVersion("bgms")),
+      as.numeric(zc$delta), as.numeric(zc$eta), as.numeric(zc$alpha),
+      as.character(zc$slab), as.integer(cap), as.integer(seed0)
+    )
     hit = get0(key, envir = .zratio_surface_cache, inherits = FALSE)
     if(!is.null(hit)) {
       return(hit)
@@ -418,31 +394,14 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
     }
   }
 
-  # The anchors self-seed per job (zratio_rand_conn_graph/bip call set.seed),
+  # The anchors self-seed per job (zratio_anchor_cn/bip call set.seed),
   # which runs in-process at the default cores = 1 and would otherwise leave the
-  # caller's .Random.seed advanced after every fit. Save and restore it, matching
-  # zratio_constants (R/zratio_tables.R).
-  has_seed = exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-  if(has_seed) {
-    old_seed = get(".Random.seed", envir = globalenv(), inherits = FALSE)
-    on.exit(assign(".Random.seed", old_seed, envir = globalenv()), add = TRUE)
-  } else {
-    on.exit(
-      if(exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
-        rm(list = ".Random.seed", envir = globalenv())
-      },
-      add = TRUE
-    )
-  }
+  # caller's .Random.seed advanced after every fit.
+  restore_rng_on_exit()
 
-  grids = zratio_anchor_grids(cap)
-  # A non-unit shape samples its anchors through an independence-Metropolis
-  # step, so the same nominal budget buys fewer effective sweeps.
-  shape_mult = zratio_anchor_shape_multiplier(zc$alpha)
+  grids = zratio_anchor_grids(cap, zc$alpha)
   cn_jobs = grids$cn
   bip_jobs = grids$bip
-  cn_jobs$sweeps = as.integer(cn_jobs$sweeps * shape_mult)
-  bip_jobs$sweeps = as.integer(bip_jobs$sweeps * shape_mult)
 
   # One scheduling pool over both families, heaviest job first with dynamic
   # assignment (mc.preschedule = FALSE): anchor cost scales ~ n^3 * sweeps and

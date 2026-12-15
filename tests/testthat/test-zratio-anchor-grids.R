@@ -10,7 +10,7 @@ reachable = function(cap) cap - 2L
 
 test_that("the anchor grids cover every reachable block size at any cap", {
   for(cap in 4:44) {
-    g = bgms:::zratio_anchor_grids(cap)
+    g = bgms:::zratio_anchor_grids(cap, alpha = 1)
     expect_gte(max(g$cn$n), reachable(cap))
     expect_lte(max(g$cn$n), cap)
     expect_gte(max(g$bip$n), reachable(cap))
@@ -20,7 +20,7 @@ test_that("the anchor grids cover every reachable block size at any cap", {
 
 test_that("the size-40 cap trains a hull that covers its own blocks", {
   # The regression cell: without the cap tier this grid stopped at 36.
-  g = bgms:::zratio_anchor_grids(40L)
+  g = bgms:::zratio_anchor_grids(40L, alpha = 1)
   expect_equal(max(g$cn$n), 40)
   expect_equal(sum(g$cn$n == 40), 4L) # two densities, two replicates
   expect_equal(unique(g$cn$sweeps[g$cn$n == 40]), 800L)
@@ -29,9 +29,9 @@ test_that("the size-40 cap trains a hull that covers its own blocks", {
 test_that("a cap that already sits on a tier gets no duplicate tier", {
   # Size 22 is a bipartite grid tier and 44 is within two of the size-42 CN
   # tier, so neither cap needs a top-up.
-  expect_equal(max(bgms:::zratio_anchor_grids(44L)$cn$n), 42)
-  expect_equal(sum(bgms:::zratio_anchor_grids(44L)$cn$n == 44), 0L)
-  bip22 = bgms:::zratio_anchor_grids(22L)$bip
+  expect_equal(max(bgms:::zratio_anchor_grids(44L, alpha = 1)$cn$n), 42)
+  expect_equal(sum(bgms:::zratio_anchor_grids(44L, alpha = 1)$cn$n == 44), 0L)
+  bip22 = bgms:::zratio_anchor_grids(22L, alpha = 1)$bip
   expect_equal(max(bip22$n), 22)
   expect_equal(sum(bip22$n == 22), 8L) # four densities, two replicates
 })
