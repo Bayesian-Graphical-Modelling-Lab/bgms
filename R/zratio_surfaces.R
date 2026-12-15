@@ -16,26 +16,6 @@
 # oracle (zratio_block_oracle_moments). Short chains suffice: the low-order fit
 # denoises the Monte-Carlo noise across anchors.
 
-# Random connected graph on nn nodes with ne edges: a random spanning tree
-# (uniform attachment over a permutation) plus extra edges filled at random.
-zratio_rand_conn_graph = function(nn, ne, seed) {
-  set.seed(seed)
-  adj = matrix(0L, nn, nn)
-  perm = sample(nn)
-  for(i in seq_len(nn)[-1]) {
-    j = perm[if(i == 2) 1 else sample(i - 1, 1)]
-    adj[perm[i], j] = adj[j, perm[i]] = 1L
-  }
-  extra = ne - (nn - 1)
-  if(extra > 0) {
-    avail = which(upper.tri(adj) & adj == 0)
-    pick = if(length(avail) == 1) avail else sample(avail, min(extra, length(avail)))
-    adj[pick] = 1L
-    adj = pmax(adj, t(adj))
-  }
-  adj
-}
-
 # Random connected bipartite graph (na_ x nb_) with ne edges; returns the full
 # (na_ + nb_) adjacency and the side membership vector.
 zratio_rand_conn_bip = function(na_, nb_, ne, seed) {
@@ -76,7 +56,22 @@ zratio_rand_conn_bip = function(na_, nb_, ne, seed) {
 # exponential shape while the constants carry the cell's own.
 zratio_anchor_cn = function(n, dens, zc, sweeps, burn, seed) {
   e = max(n - 1, round(dens * choose(n, 2)))
-  adj = zratio_rand_conn_graph(n, e, seed)
+  # A random connected graph on n nodes with e edges: a random spanning tree
+  # (uniform attachment over a permutation) plus extra edges filled at random.
+  set.seed(seed)
+  adj = matrix(0L, n, n)
+  perm = sample(n)
+  for(i in seq_len(n)[-1]) {
+    j = perm[if(i == 2) 1 else sample(i - 1, 1)]
+    adj[perm[i], j] = adj[j, perm[i]] = 1L
+  }
+  extra = e - (n - 1)
+  if(extra > 0) {
+    avail = which(upper.tri(adj) & adj == 0)
+    pick = if(length(avail) == 1) avail else sample(avail, min(extra, length(avail)))
+    adj[pick] = 1L
+    adj = pmax(adj, t(adj))
+  }
   all_rows = 0:(n - 1)
   r = zratio_block_oracle_moments(
     adj, all_rows, all_rows, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
@@ -406,7 +401,7 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
     }
   }
 
-  # The anchors self-seed per job (zratio_rand_conn_graph/bip call set.seed),
+  # The anchors self-seed per job (zratio_anchor_cn/bip call set.seed),
   # which runs in-process at the default cores = 1 and would otherwise leave the
   # caller's .Random.seed advanced after every fit. Save and restore it, matching
   # zratio_constants (R/zratio_tables.R).
