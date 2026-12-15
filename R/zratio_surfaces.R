@@ -554,11 +554,11 @@ zratio_surface_fence_message = function(zc, size = NA_integer_) {
     if(zc$eta > .zratio_mediation_off_eta_hi) {
       message(
         "Hierarchical prior specification: the effect of the other edges on ",
-        "the ratio grows with eta, and this fit has eta = ", format(zc$eta),
-        ", above the largest eta (", format(.zratio_mediation_off_eta_hi),
-        ") for which that effect was computed. Here eta is the scale of the ",
-        "interaction prior times the rate of the Gamma prior on the precision ",
-        "diagonal."
+        "the ratio was computed at eta 1 and ",
+        format(.zratio_mediation_off_eta_hi), " and was larger at ",
+        format(.zratio_mediation_off_eta_hi), ". This fit has eta = ",
+        format(zc$eta), ". Here eta is the scale of the interaction prior ",
+        "times the rate of the Gamma prior on the precision diagonal."
       )
     }
   } else if(zc$alpha < .zratio_surface_shape_lo) {
@@ -567,9 +567,10 @@ zratio_surface_fence_message = function(zc, size = NA_integer_) {
       "precision diagonal (", format(zc$alpha), ") is below ",
       format(.zratio_surface_shape_lo), ", the smallest shape at which the ",
       "approximation of the ratio of normalizing constants was compared with ",
-      "an MCMC reference. The fit uses a simpler approximation, which was ",
-      "less accurate than the first for edges whose two variables have ",
-      "neighbours in common."
+      "an MCMC reference. The fit uses a simpler approximation. At the ",
+      "shapes where both were compared with the reference, it was less ",
+      "accurate than the first for edges whose two variables have neighbours ",
+      "in common."
     )
   } else if(!is.na(size) && zratio_anchor_grids_empty(as.integer(size))) {
     message(

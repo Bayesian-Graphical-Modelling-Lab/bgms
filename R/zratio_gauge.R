@@ -434,8 +434,8 @@ zratio_counter_blocks = function(chains) {
 # intended -- the spec-build message states the policy before the chains launch,
 # and this states the outcome after they finish.
 #
-# When eta is above .zratio_mediation_off_eta_hi, the notice adds that the fit
-# is above the largest eta for which the effect of the other edges was computed.
+# When eta is above .zratio_mediation_off_eta_hi, the notice adds the values of
+# eta at which the effect of the other edges was computed and the eta of the fit.
 #
 # @param chains  Raw per-chain sampler output.
 # @param eta     The fit's standardized diagonal rate.
@@ -468,10 +468,11 @@ zratio_isolated_route_notice = function(chains, eta) {
     } else {
       sprintf(
         paste0(
-          " That effect grows with eta, and this fit has eta = %s, above the ",
-          "largest eta (%s) for which it was computed."
+          " That effect was computed at eta 1 and %s and was larger at %s. ",
+          "This fit has eta = %s."
         ),
-        format(eta), format(.zratio_mediation_off_eta_hi)
+        format(.zratio_mediation_off_eta_hi),
+        format(.zratio_mediation_off_eta_hi), format(eta)
       )
     }
   ))
