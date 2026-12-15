@@ -158,20 +158,6 @@ zratio_fit_surface_family = function(anchors) {
 # skipped across sessions.
 .zratio_surface_cache = new.env(parent = emptyenv())
 
-zratio_surface_cache_key = function(zc, max_size, seed0) {
-  # The package version is part of the key: a release that changes the anchor
-  # grids, the basis, or the fit must not be served a surface cached by an
-  # earlier version (the one-time rebuild per cell is seconds). The vN tag
-  # carries the same guarantee within a version, and is bumped whenever the
-  # grids or the fit change during development.
-  sprintf(
-    "zratio_surf_v2_%s_delta%.8g_eta%.8g_alpha%.8g_%s_ms%d_sd%d",
-    as.character(utils::packageVersion("bgms")),
-    as.numeric(zc$delta), as.numeric(zc$eta), as.numeric(zc$alpha),
-    as.character(zc$slab), as.integer(max_size), as.integer(seed0)
-  )
-}
-
 # ------------------------------------------------------------------------------
 # zratio_cap_tier
 # ------------------------------------------------------------------------------
@@ -395,7 +381,16 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
   use_cache = correction_cache_enabled()
   cache_file = NULL
   if(use_cache) {
-    key = zratio_surface_cache_key(zc, cap, seed0)
+    # The package version is part of the key: a release that changes the anchor
+    # grids, the basis, or the fit must not be served a surface cached by an
+    # earlier version. The vN tag does the same within a version, and is raised
+    # whenever the grids or the fit change during development.
+    key = sprintf(
+      "zratio_surf_v2_%s_delta%.8g_eta%.8g_alpha%.8g_%s_ms%d_sd%d",
+      as.character(utils::packageVersion("bgms")),
+      as.numeric(zc$delta), as.numeric(zc$eta), as.numeric(zc$alpha),
+      as.character(zc$slab), as.integer(cap), as.integer(seed0)
+    )
     hit = get0(key, envir = .zratio_surface_cache, inherits = FALSE)
     if(!is.null(hit)) {
       return(hit)
