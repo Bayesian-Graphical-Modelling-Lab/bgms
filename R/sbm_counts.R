@@ -544,8 +544,14 @@ sbm_counts = function(allocations = NULL, num_blocks = NULL, lambda,
 #' against \eqn{B = 1} are \eqn{e^\lambda - 1}. Because \eqn{B > 1} still
 #' allows every variable to sit in one cluster, the component factor for
 #' \eqn{B > 1} against \eqn{B = 1} is at least \eqn{P(T = 1 \mid B > 1)}:
-#' evidence for a single component is capped, evidence for a single occupied
-#' cluster is not.
+#' evidence for a single component is capped at
+#' \eqn{1 / P(T = 1 \mid B > 1)}, whatever the block prior. This cap does not
+#' apply to occupied clusters, but under the hierarchical specification with
+#' fixed hyperparameters their evidence is limited too: the data inform the
+#' clusters only through the graph, and a fixed number of variables allows
+#' finitely many graphs. That limit depends on the number of variables and the
+#' prior settings, above all the block prior, and not on the number of
+#' observations.
 #'
 #' When the chains never visited one of the two hypotheses the Bayes factor
 #' is not estimable from the draws and is returned as `NA` with a bound,

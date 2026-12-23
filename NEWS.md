@@ -56,8 +56,10 @@ earlier versions should be refit.** Other models are unaffected.
   with prior odds that match the shifted Poisson prior the sampler uses
   (`exp(lambda) - 1` for B > 1 against B = 1). The component Bayes factor for
   B > 1 against B = 1 is bounded below by P(T = 1 | B > 1), so evidence for a
-  single component is capped; the occupied-cluster Bayes factor has no such
-  cap. When the chains never visit a hypothesis, the Bayes factor is returned
+  single component is capped. Evidence for a single occupied cluster does not
+  have this cap, but it is limited as well, by the number of variables and the
+  prior settings, above all the block prior.
+  When the chains never visit a hypothesis, the Bayes factor is returned
   as `NA` with a bound and an explanation, not as infinite evidence; per-chain
   Bayes factors show the Monte Carlo error.
 
