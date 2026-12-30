@@ -127,10 +127,19 @@ released from this line yet.
   failed silently (`NA` through the isotonic fit in the ordinal branch, silent
   clamping in the Blume-Capel branch).
 
-* Under `precision_graph_prior = "hierarchical"`, the warning that two
-  integrals are not close to zero at the end of their grid is given for every
-  shape of the Gamma prior on the precision diagonal. It was given only for
-  shapes other than 1.
+* Under `precision_graph_prior = "hierarchical"`, the constants in the
+  approximation of the ratio of normalizing constants are computed with
+  numerical integration that follows the prior. They were computed on fixed
+  grids and with a Monte Carlo run, which were too coarse under a Cauchy
+  interaction prior, and under either interaction prior when the product of
+  its scale and the rate of the Gamma prior on the precision diagonal is
+  small. `bgm()` and `sample_ggm_prior()` give different draws for a fixed
+  seed.
+
+* Under `precision_graph_prior = "hierarchical"`, a fit stops with an error
+  when the numerical integration for these constants does not converge. The
+  warning for a shape of the Gamma prior on the precision diagonal below 0.5
+  or above 20 is no longer given.
 
 * Deployed correction-table slopes for the hierarchical and SBM graph priors
   are computed after aggregating tied grid points: isotonic regression

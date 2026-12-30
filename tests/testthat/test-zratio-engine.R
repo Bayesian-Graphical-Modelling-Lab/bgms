@@ -1,6 +1,6 @@
 # Tests for the hierarchical-spec per-edge Z-ratio engine: parity against a
-# pre-generated exact-reference fixture (zratio_reference.rds), the fit-time
-# constant builders, and engine invariants.
+# pre-generated exact-reference fixture (zratio_reference.rds), the frequency
+# grid, and engine invariants.
 
 skip_heavy_guard_on_cran() # CI-only on CRAN's clock; see helper-tiers.R
 
@@ -42,35 +42,32 @@ test_that("engine reproduces the reference log Z-ratios (all cells/variants)", {
   }
 })
 
-test_that("fit-time constant builders match the reference builders", {
-  skip_if_not(file.exists(fixture_path), "fixtures/zratio_reference.rds not in this build (the tarball excludes tests/testthat/fixtures/) - regenerate with certification/regenerate_zratio_reference.R")
-  fx = readRDS(fixture_path)
-  # The builders run in the standardized cell (sigma = 1), so match against
-  # the two sigma = 1 reference cells; eta = sigma * beta = beta there.
-  for(cell in fx[c(1, 4)]) {
-    zc = bgms:::zratio_constants(cell$delta, cell$sigma * cell$beta)
-    expect_equal(zc$addc, cell$addc6, tolerance = 1e-8)
-    expect_equal(zc$psi0, cell$psi0, tolerance = 1e-8)
-    expect_equal(zc$tg, cell$tg, tolerance = 1e-12)
-    expect_equal(zc$wt, cell$wt, tolerance = 1e-12)
-    expect_equal(zc$ihat, cell$ihat, tolerance = 1e-8)
-    expect_equal(zc$ghat, cell$ghat, tolerance = 1e-8)
+test_that("the ratio read from the frequency grid matches adaptive integration", {
+  # At shape 1 the transform of h is (1 + t^2 / (4 eta^2))^-(nu + 1/2), and
+  # that of the interaction prior is exp(-t^2 / 2) or exp(-|t|).
+  delta = 0.5 * log(12)
+  s1 = 0.1
+  s2 = 0.01
+  for(eta in c(0.25, 4)) {
+    for(slab in c("normal", "cauchy")) {
+      zc = bgms:::zratio_constants(delta, eta, slab = slab)
+      area = function(with_prior) {
+        integrate(function(t) {
+          prior = if(slab == "cauchy") exp(-t) else exp(-t^2 / 2)
+          (1 + (t / (2 * eta))^2)^(-delta - 1.5) *
+            (1 + s2 / s1 * t^2)^(-s1^2 / (2 * s2)) *
+            if(with_prior) prior else 1
+        }, 0, Inf, rel.tol = 1e-11)$value
+      }
+      got = bgms:::test_zratio_saddle(
+        s1, s2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0
+      )
+      expect_equal(
+        log(got), log(area(FALSE) / area(TRUE)),
+        tolerance = 1e-6, label = paste("eta", eta, slab)
+      )
+    }
   }
-})
-
-test_that("the pair table and the saddle integration assert a common domain", {
-  # The pair integrals are interpolated, and a read past the table's end clamps
-  # to its edge value: a plateau where the integrand should decay. The saddle
-  # grid therefore refuses a table it would have to read past.
-  short = bgms:::zratio_pair_integrals(delta = 1, sigma = 1, beta = 1, cmax = 8)
-  expect_error(
-    bgms:::zratio_saddle_grid(short, Cmax = 40),
-    "pair table covers"
-  )
-  # The shipped pairing satisfies it, checked on the domains rather than by
-  # running the transform.
-  wide = bgms:::zratio_pair_integrals(delta = 1, sigma = 1, beta = 1)
-  expect_gte(max(wide$cg), eval(formals(bgms:::zratio_saddle_grid)$Cmax))
 })
 
 test_that("Gauss quadrature nodes integrate known moments exactly", {
