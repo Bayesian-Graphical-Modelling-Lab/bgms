@@ -23,30 +23,31 @@ static constexpr double kPivotFloor = 1e-12;
 static constexpr int kSliceOutCap = 20;
 static constexpr int kSliceShrinkCap = 50;
 
-double ZRatioEngine::log_pivot_(double xi, double q) const {
-    return delta_ * MY_LOG(xi) - beta_ * xi + (alpha_ - 1.0) * MY_LOG(xi + q);
+double ZRatioEngine::log_pivot_(double xi, double q, double rest2) const {
+    return delta_ * MY_LOG(xi) - beta_ * (xi + rest2 / xi) +
+           (alpha_ - 1.0) * MY_LOG(xi + q);
 }
 
-double ZRatioEngine::slice_pivot_(double xi0, double q) const {
+double ZRatioEngine::slice_pivot_(double xi0, double q, double rest2) const {
     // Vertical level, then an interval stepped out from a random offset.
     const double w = (delta_ + alpha_) / beta_;
-    const double ly = log_pivot_(xi0, q) - rexp(*rng_, 1.0);
+    const double ly = log_pivot_(xi0, q, rest2) - rexp(*rng_, 1.0);
     double lo = xi0 - w * runif(*rng_);
     double hi = lo + w;
     int steps = 0;
-    while (lo > kPivotFloor && log_pivot_(lo, q) > ly && steps < kSliceOutCap) {
+    while (lo > kPivotFloor && log_pivot_(lo, q, rest2) > ly && steps < kSliceOutCap) {
         lo -= w;
         ++steps;
     }
     if (lo < kPivotFloor) lo = kPivotFloor;
     steps = 0;
-    while (log_pivot_(hi, q) > ly && steps < kSliceOutCap) {
+    while (log_pivot_(hi, q, rest2) > ly && steps < kSliceOutCap) {
         hi += w;
         ++steps;
     }
     for (int k = 0; k < kSliceShrinkCap; ++k) {
         const double xi1 = lo + runif(*rng_) * (hi - lo);
-        if (log_pivot_(xi1, q) > ly) return xi1;
+        if (log_pivot_(xi1, q, rest2) > ly) return xi1;
         if (xi1 < xi0) lo = xi1;
         else hi = xi1;
     }
@@ -100,11 +101,17 @@ void ZRatioEngine::extract_block_(const arma::imat& G, int i, int j,
         else if (near_i) excl_i.push_back(k);
         else if (near_j) excl_j.push_back(k);
     }
-    for (int a : excl_i) {
-        for (int b : excl_j) {
-            if (G(b, a) == 1) {
-                in_r[a] = 1;
-                in_r[b] = 1;
+    if (shape_) {
+        // At a shape other than 1 the ratio depends on all neighbours.
+        for (int a : excl_i) in_r[a] = 1;
+        for (int b : excl_j) in_r[b] = 1;
+    } else {
+        for (int a : excl_i) {
+            for (int b : excl_j) {
+                if (G(b, a) == 1) {
+                    in_r[a] = 1;
+                    in_r[b] = 1;
+                }
             }
         }
     }
@@ -133,8 +140,9 @@ void ZRatioEngine::extract_block_(const arma::imat& G, int i, int j,
         else if (si) si_o.push_back(p);
         else if (sj) sj_o.push_back(p);
     }
-    if ((cn.empty() && si_o.empty()) || (cn.empty() && sj_o.empty())) {
-        // One side of the mediating block is empty: isolated-edge ratio.
+    if (shape_ ? m == 0
+               : cn.empty() && (si_o.empty() || sj_o.empty())) {
+        // No other node affects the ratio: isolated-edge ratio.
         return;
     }
     bl.valid = true;
@@ -396,6 +404,16 @@ void ZRatioEngine::comp_moments_(int family, int sz, int e, int na, int nb,
             c1 = sz * addc_[0] + e * addc_[2];
             c2 = sz * addc_[1] + e * addc_[3];
         }
+    } else if (family >= 2) {
+        // Mean and variance of q1 (family 2) or q2 (family 3).
+        if (sz >= 3) {
+            const double dens = e / (static_cast<double>(sz) * (sz - 1) / 2.0);
+            c1 = surface_eval_(surf_q_, false, sz, dens);
+            c2 = surface_eval_(surf_q_, true, sz, dens);
+        } else {
+            c1 = q_small_(sz - 1, 0);
+            c2 = q_small_(sz - 1, 1);
+        }
     } else {
         const double dens =
             (na > 0 && nb > 0) ? e / static_cast<double>(na * nb) : 0.0;
@@ -408,6 +426,35 @@ void ZRatioEngine::comp_moments_(int family, int sz, int e, int na, int nb,
         }
     }
     comp_cache_.emplace(key, std::make_pair(c1, c2));
+}
+
+// Four-point Lagrange weights on a uniform grid 0, 1, ..., n - 1. Positions
+// outside the grid use its end.
+static int lagrange4_(double x, int n, double* w) {
+    x = std::min(std::max(x, 0.0), n - 1.0);
+    const int i = std::min(std::max(static_cast<int>(x) - 1, 0), n - 4);
+    const double t = x - i;
+    w[0] = -(t - 1) * (t - 2) * (t - 3) / 6;
+    w[1] = t * (t - 2) * (t - 3) / 2;
+    w[2] = -t * (t - 1) * (t - 3) / 2;
+    w[3] = t * (t - 1) * (t - 2) / 6;
+    return i;
+}
+
+// Cubic interpolation in a table, from the positions and weights of
+// lagrange4_ for each of its three arguments.
+static double read_table_(const arma::cube& f, const int (&at)[3],
+                          const double (&w)[3][4]) {
+    double out = 0.0;
+    for (int b = 0; b < 4; ++b) {
+        for (int a = 0; a < 4; ++a) {
+            const double* col = f.slice_colptr(at[2] + b, at[1] + a) + at[0];
+            out += w[2][b] * w[1][a] *
+                   (w[0][0] * col[0] + w[0][1] * col[1] + w[0][2] * col[2] +
+                    w[0][3] * col[3]);
+        }
+    }
+    return out;
 }
 
 double ZRatioEngine::surface_logr_(const arma::imat& G) {
@@ -428,28 +475,43 @@ double ZRatioEngine::surface_logr_(const arma::imat& G) {
     sl_nb_.resize(m);
     sl_sig_.clear();
 
-    // Common-neighbour clusters: connected components of the CN-CN subgraph
-    // under any intra-cluster edge. Union over CN pairs, then tally size and
-    // internal edges per component root.
-    for (int a : cn) {
-        sl_uf_[a] = a;
-        sl_sz_[a] = 0;
-        sl_e_[a] = 0;
-    }
-    for (size_t x = 0; x < cn.size(); ++x) {
-        for (size_t y = x + 1; y < cn.size(); ++y) {
-            if (G(rv[cn[x]], rv[cn[y]]) == 1) uf_union_(cn[x], cn[y]);
+    // Connected components of the subgraph on `nodes`: union over pairs, then
+    // tally size and internal edges per component root.
+    auto add_clusters = [&](const std::vector<int>& nodes, int family) {
+        for (int a : nodes) {
+            sl_uf_[a] = a;
+            sl_sz_[a] = 0;
+            sl_e_[a] = 0;
         }
-    }
-    for (int a : cn) sl_sz_[uf_find_(a)]++;
-    for (size_t x = 0; x < cn.size(); ++x) {
-        for (size_t y = x + 1; y < cn.size(); ++y) {
-            if (G(rv[cn[x]], rv[cn[y]]) == 1) sl_e_[uf_find_(cn[x])]++;
+        for (size_t x = 0; x < nodes.size(); ++x) {
+            for (size_t y = x + 1; y < nodes.size(); ++y) {
+                if (G(rv[nodes[x]], rv[nodes[y]]) == 1) {
+                    uf_union_(nodes[x], nodes[y]);
+                }
+            }
         }
-    }
-    for (int a : cn) {
-        if (uf_find_(a) == a) {
-            sl_sig_.push_back({0, sl_sz_[a], sl_e_[a], sl_sz_[a], 0});
+        for (int a : nodes) sl_sz_[uf_find_(a)]++;
+        for (size_t x = 0; x < nodes.size(); ++x) {
+            for (size_t y = x + 1; y < nodes.size(); ++y) {
+                if (G(rv[nodes[x]], rv[nodes[y]]) == 1) {
+                    sl_e_[uf_find_(nodes[x])]++;
+                }
+            }
+        }
+        for (int a : nodes) {
+            if (uf_find_(a) == a) {
+                sl_sig_.push_back({family, sl_sz_[a], sl_e_[a], sl_sz_[a], 0});
+            }
+        }
+    };
+    add_clusters(cn, 0);
+    if (shape_) {
+        // Groups among all neighbours of i (family 2) and of j (family 3).
+        for (int s = 0; s < 2; ++s) {
+            const std::vector<int>& only = (s == 0) ? sio : sjo;
+            sl_near_ = cn;
+            sl_near_.insert(sl_near_.end(), only.begin(), only.end());
+            add_clusters(sl_near_, 2 + s);
         }
     }
 
@@ -509,7 +571,9 @@ double ZRatioEngine::surface_logr_(const arma::imat& G) {
     bool extrapolated = false;
     int largest = 0;
     for (const std::array<int, 5>& t : sl_sig_) {
-        const double hull = (t[0] == 0) ? surf_cn_.size_hi : surf_bip_.size_hi;
+        const double hull = (t[0] == 0)   ? surf_cn_.size_hi
+                            : (t[0] == 1) ? surf_bip_.size_hi
+                                          : surf_q_.size_hi;
         if (t[1] > hull) {
             extrapolated = true;
             if (t[1] > largest) largest = t[1];
@@ -522,6 +586,61 @@ double ZRatioEngine::surface_logr_(const arma::imat& G) {
             n_extrap_ret_++;
             if (largest > max_extrap_size_ret_) max_extrap_size_ret_ = largest;
         }
+    }
+
+    if (shape_) {
+        // Sums over the groups: mean of c^2, then mean and variance of q1, q2.
+        double sum[4][2] = {};
+        for (const std::array<int, 5>& t : sl_sig_) {
+            double c1, c2;
+            comp_moments_(t[0], t[1], t[2], t[3], t[4], c1, c2);
+            sum[t[0]][0] += c1;
+            sum[t[0]][1] += c2;
+        }
+        const ShapeTables& tb = *shape_;
+        const int nq = static_cast<int>(tb.mean_absent.n_cols);
+        const int n_nodes = static_cast<int>(tb.gamma_x.n_rows);
+        // q1 and q2 are taken to be independent Gamma variables. The nodes for
+        // the variance of q1 (s = 0) or q2 (s = 1) lie between columns col[s]
+        // and col[s] + 1 of gamma_x.
+        int col[2];
+        double frac[2];
+        for (int s = 0; s < 2; ++s) {
+            const double* q = sum[2 + s];
+            const double rel = q[0] > 0.0 ? q[1] / (q[0] * q[0]) : 0.0;
+            const int last = static_cast<int>(tb.gamma_x.n_cols) - 1;
+            const double pos = std::min(rel / tb.var_step, static_cast<double>(last));
+            col[s] = std::min(static_cast<int>(pos), last - 1);
+            frac[s] = pos - col[s];
+        }
+        // Node a of q1 or q2: sets its weight and the interpolation weights w4,
+        // and returns its position in the grid of the tables.
+        auto node = [&](int s, int a, double* w4, double& weight) {
+            const int k = col[s];
+            const double u = frac[s];
+            const double x = sum[2 + s][0] * ((1 - u) * tb.gamma_x(a, k) +
+                                              u * tb.gamma_x(a, k + 1));
+            weight = (1 - u) * tb.gamma_w(a, k) + u * tb.gamma_w(a, k + 1);
+            return lagrange4_(std::sqrt(x) / tb.q_step, nq, w4);
+        };
+        int at[3];
+        double w[3][4];
+        const double prod = sum[2][0] * sum[3][0];
+        const double r2 = prod > 0.0 ? (sum[0][0] + sum[1][0]) / prod : 0.0;
+        at[0] = lagrange4_(std::sqrt(r2) / tb.r_step,
+                           static_cast<int>(tb.mean_absent.n_rows), w[0]);
+        double absent = 0.0, present = 0.0;
+        for (int b = 0; b < n_nodes; ++b) {
+            double weight_a, weight_b;
+            at[2] = node(1, b, w[2], weight_b);
+            for (int a = 0; a < n_nodes; ++a) {
+                at[1] = node(0, a, w[1], weight_a);
+                const double z = weight_a * weight_b;
+                absent += z * MY_EXP(read_table_(tb.mean_absent, at, w));
+                present += z * MY_EXP(read_table_(tb.mean_present, at, w));
+            }
+        }
+        return MY_LOG(absent / present);
     }
 
     // Canonical multiset -> cached saddle. Accumulating in sorted order makes
@@ -645,29 +764,9 @@ bool ZRatioEngine::surface_moments(const arma::imat& G, int i, int j,
 }
 
 double ZRatioEngine::log_zratio(const arma::imat& G, int i, int j) {
-    // Isolated-edge routing: past the top of the surface's validated shape
-    // range the mediating correction is switched off and every edge gets
-    // log(psi0), the exact ratio for an edge with no mediating structure. The
-    // dropped mediation is what such a route costs, and at those shapes it is
-    // bounded by 2.84e-04 nats (see set_mediation_off). The block is not
-    // extracted at all, so this branch also skips the neighbourhood scan.
-    if (mediation_off_) {
-        n_isolated_++;
-        return MY_LOG(psi0_);
-    }
     // When an absolute-moment surface is attached, decompose the block and sum
     // the per-component moments. Otherwise fall through to the additive-counts
-    // saddle.
-    //
-    // The deployment policy -- which (shape, slab, eta) cells get a surface --
-    // lives in R (zratio_build_surfaces, which returns NULL outside the
-    // validated shape range). This gate must NOT re-derive it. It used to:
-    // it carried its own `alpha_ == 1` test from the original alpha = 1-only
-    // migration, so when R widened the validated range to [0.5, 2] the two
-    // layers disagreed silently -- R built and attached a surface, this line
-    // ignored it, and every non-unit-shape fit was served the additive kernel
-    // while the docs claimed otherwise. A policy enforced in two places is not
-    // defence in depth, it is two clocks. Trust the attachment.
+    // saddle. R decides whether a surface is built (zratio_build_surfaces).
     const bool surface_active = has_surface_;
     // Neither branch needs the block adjacency matrix: the surface deploy reads
     // adjacency from G through the extract scratch (surface_logr_), the additive
@@ -700,8 +799,8 @@ double ZRatioEngine::log_zratio(const arma::imat& G, int i, int j) {
     // them (certification/zratio_additive_collapse_map.R).
     //
     // Counted here rather than inside saddle_ratio for two reasons: this is the
-    // only branch the additive kernel serves, so the surface and isolated-edge
-    // routes cannot contaminate the tally; and s1 is computed on every call
+    // only branch the additive kernel serves, so the surface route cannot
+    // contaminate the tally; and s1 is computed on every call
     // whereas saddle_ratio is skipped on a count-key cache hit, so a tally taken
     // at the saddle would miss every repeat of a collapsing block.
     //
@@ -784,7 +883,8 @@ static bool smw_rank2_col_update_(arma::mat& sigma, int i,
 
 bool ZRatioEngine::gibbs_sweep_(arma::mat& k_blk, arma::mat& omega_blk,
                                 const std::vector<arma::uvec>& nbr,
-                                arma::mat* sigma_out) const {
+                                arma::mat* sigma_out,
+                                const arma::mat* rows_ij) const {
     const int m = static_cast<int>(k_blk.n_rows);
     const double s2i = 1.0 / (sigma_ * sigma_);
     // Maintained block covariance Sigma = k_blk^{-1}: one exact
@@ -798,6 +898,16 @@ bool ZRatioEngine::gibbs_sweep_(arma::mat& k_blk, arma::mat& omega_blk,
     arma::vec d_ni;
     for (int i = 0; i < m; ++i) {
         const arma::uvec& ni = nbr[i];
+        // c_rows = C rows_ij, where C is the inverse of K_BB without row and
+        // column i, and 0 in row i.
+        arma::mat c_rows;
+        double xi_cur = 0.0;
+        if (rows_ij != nullptr) {
+            if (!have_sigma) return false;
+            xi_cur = std::max(1.0 / sigma_blk(i, i), kPivotFloor);
+            c_rows = sigma_blk * (*rows_ij) -
+                     sigma_blk.col(i) * (xi_cur * sigma_blk.row(i) * (*rows_ij));
+        }
         if (ni.n_elem > 0) {
             const int nq = static_cast<int>(ni.n_elem);
             arma::mat c_mat(nq, nq);
@@ -834,10 +944,21 @@ bool ZRatioEngine::gibbs_sweep_(arma::mat& k_blk, arma::mat& omega_blk,
             } else {
                 m_mat.diag() += s2i;
             }
+            arma::mat h_rows;
+            if (rows_ij != nullptr) {
+                h_rows = c_rows.rows(ni);
+                m_mat += (2.0 * beta_ / xi_cur) * h_rows * h_rows.t();
+            }
             arma::mat r_chol;
             if (!arma::chol(r_chol, m_mat)) continue;
             arma::vec z(nq);
             for (int j = 0; j < nq; ++j) z[j] = rnorm(*rng_, 0.0, 1.0);
+            if (rows_ij != nullptr) {
+                z += arma::solve(
+                    arma::trimatl(r_chol.t()),
+                    (2.0 * beta_ / xi_cur) * h_rows * rows_ij->row(i).t(),
+                    arma::solve_opts::fast);
+            }
             // fast: skip the rcond estimate; r_chol just passed chol(), and
             // the estimate costs as much as the back-substitution itself.
             arma::vec bvec =
@@ -872,7 +993,13 @@ bool ZRatioEngine::gibbs_sweep_(arma::mat& k_blk, arma::mat& omega_blk,
                 ++im_prop_;
                 if (accept_b) ++im_acc_;
                 q_cur = accept_b ? quad : quad_old;
-                xi = slice_pivot_(xi_old, q_cur);
+                double rest2 = 0.0;
+                if (rows_ij != nullptr) {
+                    rest2 = arma::accu(arma::square(
+                        rows_ij->row(i).t() -
+                        h_rows.t() * (accept_b ? bvec : b_old)));
+                }
+                xi = slice_pivot_(xi_old, q_cur, rest2);
             } else {
                 xi = rgamma(*rng_, delta_ + 1.0, beta_);
             }
@@ -914,7 +1041,11 @@ bool ZRatioEngine::gibbs_sweep_(arma::mat& k_blk, arma::mat& omega_blk,
                 }
             }
         } else {
-            const double kii_new = rgamma(*rng_, delta_ + alpha_, beta_);
+            const double kii_new =
+                rows_ij == nullptr
+                    ? rgamma(*rng_, delta_ + alpha_, beta_)
+                    : slice_pivot_(xi_cur, 0.0,
+                                   arma::accu(arma::square(rows_ij->row(i))));
             if (have_sigma) {
                 const double d_diag = (kii_new - k_blk(i, i)) / 2.0;
                 k_blk(i, i) = kii_new;
@@ -1105,6 +1236,68 @@ bool ZRatioEngine::block_oracle_moments(const arma::imat& a_blk,
     return true;
 }
 
+bool ZRatioEngine::draw_rows_(const arma::mat& sigma_blk, const arma::uvec& si,
+                              const arma::uvec& sj, arma::mat& rows_ij,
+                              arma::mat& rows_omega, arma::mat (&cov)[2]) const {
+    for (int e = 0; e < 2; ++e) {
+        const arma::uvec& s = (e == 0) ? si : sj;
+        if (s.n_elem == 0) continue;
+        arma::mat prec = 2.0 * beta_ * sigma_blk.submat(s, s);
+        for (arma::uword k = 0; k < s.n_elem; ++k) {
+            prec(k, k) += 1.0 / rows_omega(s[k], e);
+        }
+        arma::mat r_chol;
+        if (!arma::chol(r_chol, prec) || !arma::inv_sympd(cov[e], prec)) {
+            return false;
+        }
+        arma::vec z(s.n_elem);
+        for (arma::uword k = 0; k < s.n_elem; ++k) z[k] = rnorm(*rng_, 0.0, 1.0);
+        const arma::vec b =
+            arma::solve(arma::trimatu(r_chol), z, arma::solve_opts::fast);
+        for (arma::uword k = 0; k < s.n_elem; ++k) {
+            rows_ij(s[k], e) = b[k];
+            if (oracle_slab_cauchy_) {
+                rows_omega(s[k], e) = (0.5 + 0.5 * b[k] * b[k]) / rexp(*rng_, 1.0);
+            }
+        }
+    }
+    return true;
+}
+
+bool ZRatioEngine::shape_averages(const arma::imat& a_blk, const arma::uvec& si,
+                                  const arma::uvec& sj, arma::vec& out) {
+    std::vector<arma::uvec> nbr;
+    arma::mat k_blk, omega_blk, sigma_blk, cov[2];
+    init_block_(a_blk, nbr, k_blk, omega_blk);
+    arma::mat rows_ij(k_blk.n_rows, 2, arma::fill::zeros);
+    arma::mat rows_omega(k_blk.n_rows, 2, arma::fill::ones);
+    arma::vec sum(4, arma::fill::zeros);
+    long kept = 0;
+    for (int s = -burn_; s < n_sweep_; ++s) {
+        if (!gibbs_sweep_(k_blk, omega_blk, nbr, &sigma_blk, &rows_ij) ||
+            !draw_rows_(sigma_blk, si, sj, rows_ij, rows_omega, cov) || s < 0) {
+            continue;
+        }
+        // Means given K_BB and the scale weights.
+        const arma::mat sij = sigma_blk.submat(si, sj);
+        const arma::mat p = cov[0] * sij * cov[1] * sij.t();
+        sum[0] += arma::trace(p);
+        sum[1] += arma::accu(p % p.t());
+        for (int e = 0; e < 2; ++e) {
+            const arma::uvec& n = (e == 0) ? si : sj;
+            const arma::mat q = cov[e] * sigma_blk.submat(n, n);
+            const double tr = arma::trace(q);
+            sum[2] += tr / 2.0;
+            sum[3] += (tr * tr + 2.0 * arma::accu(q % q.t())) / 2.0;
+        }
+        ++kept;
+    }
+    if (kept == 0) return false;
+    out = sum / static_cast<double>(kept);
+    out[3] -= out[2] * out[2];
+    return out.is_finite();
+}
+
 bool ZRatioEngine::block_reference_logR(const arma::imat& a_blk,
                                         const arma::uvec& si,
                                         const arma::uvec& sj, int n_draws,
@@ -1117,7 +1310,31 @@ bool ZRatioEngine::block_reference_logR(const arma::imat& a_blk,
     wg.reserve(n_draws);
     arma::vec wsi, wsj;
     arma::mat sigma_blk;
-    for (int s = 0; s < n_draws; ++s) {
+    arma::mat rows_ij(k_blk.n_rows, 2, arma::fill::zeros);
+    arma::mat rows_omega(k_blk.n_rows, 2, arma::fill::ones);
+    arma::mat cov[2];
+    // The rows start at 0, which takes another burn-in.
+    for (int s = shape_ ? -burn_ : 0; s < n_draws; ++s) {
+        if (shape_) {
+            if (!gibbs_sweep_(k_blk, omega_blk, nbr, &sigma_blk, &rows_ij) ||
+                !draw_rows_(sigma_blk, si, sj, rows_ij, rows_omega, cov) || s < 0) {
+                continue;
+            }
+            const arma::mat m = rows_ij.t() * sigma_blk * rows_ij;
+            const double q12 = std::sqrt(m(0, 0) * m(1, 1));
+            const double r = q12 > 0.0 ? std::abs(m(0, 1)) / q12 : 0.0;
+            const ShapeTables& tb = *shape_;
+            const int nq = static_cast<int>(tb.at_r_absent.n_cols);
+            double w[3][4];
+            const int at[3] = {
+                lagrange4_(r / tb.r_step,
+                           static_cast<int>(tb.at_r_absent.n_rows), w[0]),
+                lagrange4_(std::sqrt(m(0, 0)) / tb.q_step, nq, w[1]),
+                lagrange4_(std::sqrt(m(1, 1)) / tb.q_step, nq, w[2])};
+            wf.push_back(MY_EXP(read_table_(tb.at_r_absent, at, w)));
+            wg.push_back(MY_EXP(read_table_(tb.at_r_present, at, w)));
+            continue;
+        }
         const bool have_sig = gibbs_sweep_(k_blk, omega_blk, nbr, &sigma_blk);
         if (oracle_slab_cauchy_) {
             wsi.set_size(si.n_elem);

@@ -1,22 +1,15 @@
-# Isolated-edge routing above .zratio_surface_shape_hi. There the mediating
-# correction is switched off and every edge gets log(psi0), the ratio for an
-# edge with no mediating structure.
+# The spec route of the ratio of normalizing constants, and the count of edge
+# decisions in which the additive path failed.
 #
 # CI-only on CRAN's clock (skip_heavy_guard_on_cran below; see helper-tiers.R).
 #
-# The flag crosses four layers: the R spec, the C++ spec reader, the engine's
-# hot path, and the chain runner's counter export. A flag set in one and ignored
-# in another is exactly how the earlier deploy gate failed, so the probes here
-# go through the DEPLOYED entry points -- test_zratio_spec_eval takes the same
-# spec list the samplers take and builds the engine through the same reader, and
-# the fit probe takes a real chain -- rather than through a component API.
+# The probes go through test_zratio_spec_eval, which takes the same spec list
+# the samplers take and builds the engine through the same reader.
 
 skip_heavy_guard_on_cran()
 
 DELTA = 0.5 * log(12)
 
-# One constants build per cell, shared across the file (~5 s each otherwise).
-zc_hi = suppressWarnings(bgms:::zratio_constants(DELTA, 2, alpha = 12))
 zc_one = bgms:::zratio_constants(DELTA, 2, alpha = 1)
 
 # CN block: `size` common neighbours of edge (1, 2), complete among themselves.
@@ -28,80 +21,9 @@ cn_block = function(size) {
   G
 }
 
-# Bipartite bridge block: `size` nodes split between the exclusive neighbour
-# sets, complete across the split.
-bip_block = function(size) {
-  q = size + 2L
-  na_ = size %/% 2L
-  A = 2L + seq_len(na_)
-  B = setdiff(3:q, A)
-  G = matrix(0L, q, q)
-  for(v in A) G[1, v] = G[v, 1] = 1L
-  for(v in B) G[2, v] = G[v, 2] = 1L
-  for(a in A) for(b in B) G[a, b] = G[b, a] = 1L
-  G
-}
-
-test_that("the deployed route serves the isolated-edge value past the shape range", {
-  # THE deployment probe. It goes through the spec the sampler is handed, so it
-  # fails if R sets mediation_off and any layer below drops it -- which is the
-  # failure this routing was most at risk of.
-  spec = bgms:::zratio_spec_list(zc_hi, gauge_sweeps = 0L)
-  spec = bgms:::zratio_attach_surface(spec, zc_hi, size = 40, cores = 1L)
-  expect_true(spec$mediation_off)
-  expect_null(spec$surface)
-
-  iso = log(zc_hi$psi0)
-  for(fam in c("cn", "bip")) {
-    for(size in c(4, 12, 30, 60)) {
-      G = if(fam == "cn") cn_block(size) else bip_block(size)
-      r = bgms:::test_zratio_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
-      # Equality with the isolated-edge value, not mere difference from the
-      # additive one: a route that merely differs is not the route that was
-      # designed, and on a CN block the additive value happens to be 0.
-      expect_identical(
-        r$log_zratio[1], iso,
-        label = sprintf("deployed value, %s block of %d", fam, size)
-      )
-      expect_true(r$mediation_off)
-      expect_false(r$has_surface)
-      expect_equal(r$n_isolated, 1)
-      expect_equal(r$n_pred, 0)
-      expect_equal(r$n_add, 0)
-    }
-  }
-})
-
-test_that("the routing is the flag, not the shape: forcing it off restores the additive path", {
-  # Disconfirming control. If the engine re-derived the policy from alpha (the
-  # defect the deploy gate carried), clearing the flag would change nothing.
-  spec = bgms:::zratio_spec_list(zc_hi, gauge_sweeps = 0L)
-  spec$mediation_off = FALSE
-  G = cn_block(12)
-  r = bgms:::test_zratio_spec_eval(spec, G, matrix(c(1L, 2L), 1, 2))
-  expect_false(r$mediation_off)
-  expect_equal(r$n_isolated, 0)
-  expect_equal(r$n_add, 1)
-  expect_false(isTRUE(all.equal(r$log_zratio[1], log(zc_hi$psi0))))
-})
-
-test_that("shapes inside the validated range keep the surface route", {
-  # Pinning: the routing must not reach any shape the surface still serves.
-  for(alpha in c(0.5, 1, 2, 5, 10)) {
-    expect_false(
-      bgms:::zratio_mediation_off(list(alpha = alpha, eta = 2)),
-      label = sprintf("mediation_off at shape %g", alpha)
-    )
-  }
-  # Below the range the additive path is unchanged: no surface, no routing.
-  expect_false(bgms:::zratio_mediation_off(list(alpha = 0.25, eta = 2)))
-  expect_true(bgms:::zratio_mediation_off(list(alpha = 10.5, eta = 2)))
-})
-
 test_that("the alpha = 1 spec route is bit-identical to the surface path", {
   # A synthetic surface (no anchor build) attached to a real alpha = 1 spec:
-  # the spec route must reproduce the surface entry point exactly, so adding
-  # the flag left the deployed alpha = 1 numerics untouched.
+  # the spec route must reproduce the surface entry point exactly.
   mkfam = function(seed) {
     set.seed(seed)
     list(
@@ -114,7 +36,6 @@ test_that("the alpha = 1 spec route is bit-identical to the surface path", {
   surf = list(cn = mkfam(11), bip = mkfam(22))
   spec = bgms:::zratio_spec_list(zc_one, gauge_sweeps = 0L)
   spec$surface = surf
-  expect_false(spec$mediation_off)
 
   for(size in c(6, 20)) {
     G = cn_block(size)
@@ -125,95 +46,15 @@ test_that("the alpha = 1 spec route is bit-identical to the surface path", {
     )
     expect_identical(r_spec$log_zratio[1], r_comp$log_zratio)
     expect_true(r_spec$has_surface)
-    expect_false(r_spec$mediation_off)
-    expect_equal(r_spec$n_isolated, 0)
   }
-})
-
-test_that("the eta > 2 notice fires past the measured range and nowhere inside it", {
-  # zratio_surface_fence_message reads only (alpha, eta), so this needs no
-  # constants build. Collect every message the call emits, so an assertion that
-  # a wording is ABSENT is made against the whole output rather than against
-  # whichever message testthat happened to catch first.
-  said = function(alpha, eta) {
-    out = character(0)
-    withCallingHandlers(
-      bgms:::zratio_surface_fence_message(list(alpha = alpha, eta = eta)),
-      message = function(m) {
-        out <<- c(out, conditionMessage(m))
-        invokeRestart("muffleMessage")
-      }
-    )
-    paste(out, collapse = " ")
-  }
-  not_covered = "was larger at"
-
-  expect_match(said(12, 3), "no other edges")
-  expect_match(said(12, 3), not_covered)
-  expect_match(said(12, 2), "no other edges")
-  expect_false(grepl(not_covered, said(12, 2)))
-  expect_false(grepl(not_covered, said(12, 1)))
-  # Inside the range a build failure reports itself as a build failure, and
-  # below the range the message names the simpler approximation and no bound.
-  expect_match(said(2, 5), "ratio of normalizing constants failed")
-  expect_match(said(0.25, 5), "simpler approximation")
-  expect_false(grepl(not_covered, said(0.25, 5)))
-  expect_false(grepl("no other edges", said(0.25, 5)))
-})
-
-test_that("the post-fit notice fires on the counters, and scopes its bound by eta", {
-  # Counter-driven, so it reports what the chains did rather than what the spec
-  # intended. The spec-build message is the other half and fires before the
-  # chains launch; this one reaches a fit run with verbose = FALSE.
-  said = function(chains, eta) {
-    out = character(0)
-    withCallingHandlers(
-      bgms:::zratio_isolated_route_notice(chains, eta),
-      message = function(m) {
-        out <<- c(out, conditionMessage(m))
-        invokeRestart("muffleMessage")
-      }
-    )
-    paste(out, collapse = " ")
-  }
-  routed = list(list(zratio = list(counters = list(
-    n_isolated = 1200, n_pred = 0, n_add = 0
-  ))))
-  not_covered = "was larger at"
-
-  expect_match(said(routed, 2), "no other edges")
-  expect_match(said(routed, 2), "1,200 edge decisions")
-  expect_false(grepl(not_covered, said(routed, 2)))
-  expect_match(said(routed, 4), not_covered)
-  # A non-finite rate cannot be shown to be covered, so it is not claimed to be.
-  expect_match(said(routed, NA_real_), not_covered)
-
-  # Silent where the route was not taken, and on chain output that predates the
-  # counter: a missing tally is not a tally of zero to be reported either way.
-  not_routed = list(list(zratio = list(counters = list(
-    n_isolated = 0, n_pred = 5000, n_add = 0
-  ))))
-  legacy = list(list(zratio = list(counters = list(n_pred = 5000))))
-  expect_identical(said(not_routed, 2), "")
-  expect_identical(said(legacy, 2), "")
-  expect_identical(said(list(list()), 2), "")
 })
 
 test_that("the collapse counter counts exactly the guard hits, and nothing else", {
-  # The additive kernel's zero-collapse, in the cell it is actually deployed in
-  # (a Gamma diagonal shape below .zratio_surface_shape_lo). The contract is the
-  # COUNTER, not the discarded value: asserting that log_zratio is 0 there would
-  # pin a known defect as the specification, which is how the deploy-gate bug
-  # survived review. So the value is only ever used as the reference the counter
-  # is checked against, never as an expectation of its own.
+  # The additive path, which a spec without a surface takes. The contract is
+  # the counter, not the discarded value: the value is used only as the
+  # reference the counter is checked against.
   zc = suppressWarnings(bgms:::zratio_constants(DELTA, 1, alpha = 0.25))
-  spec = bgms:::zratio_attach_surface(
-    bgms:::zratio_spec_list(zc, gauge_sweeps = 0L), zc,
-    size = 40, cores = 1L
-  )
-  # The cell must actually be the additive one, or this tests nothing.
-  expect_false(isTRUE(spec$mediation_off))
-  expect_null(spec$surface)
+  spec = bgms:::zratio_spec_list(zc, gauge_sweeps = 0L)
 
   collapsed = 0L
   for(size in 3:30) {
@@ -225,7 +66,6 @@ test_that("the collapse counter counts exactly the guard hits, and nothing else"
       label = sprintf("collapse tally at CN block %d", size)
     )
     expect_equal(unname(r$n_add), 1)
-    expect_equal(unname(r$n_isolated), 0)
     expect_equal(unname(r$n_pred), 0)
   }
   # The sweep must straddle the boundary, or the equality above is vacuous:
@@ -239,10 +79,9 @@ test_that("the collapse counter counts exactly the guard hits, and nothing else"
   expect_equal(unname(big$max_collapse_size), 30)
 })
 
-test_that("the surface and isolated-edge routes cannot contaminate the tally", {
+test_that("the surface route cannot contaminate the tally", {
   # The collapse belongs to the additive kernel alone. A cell served by the
-  # surface, and a cell served by the isolated-edge route, must both leave the
-  # counter at zero however large the block.
+  # surface must leave the counter at zero however large the block.
   mkfam = function(seed) {
     set.seed(seed)
     list(
@@ -257,11 +96,6 @@ test_that("the surface and isolated-edge routes cannot contaminate the tally", {
   r = bgms:::test_zratio_spec_eval(surfaced, cn_block(30), matrix(c(1L, 2L), 1, 2))
   expect_equal(unname(r$n_collapsed), 0)
   expect_equal(unname(r$max_collapse_size), 0)
-
-  routed = bgms:::zratio_spec_list(zc_hi, gauge_sweeps = 0L)
-  r2 = bgms:::test_zratio_spec_eval(routed, cn_block(30), matrix(c(1L, 2L), 1, 2))
-  expect_true(r2$mediation_off)
-  expect_equal(unname(r2$n_collapsed), 0)
 })
 
 test_that("the collapse notice fires on the counters and is silent otherwise", {
@@ -307,42 +141,4 @@ test_that("the collapse notice fires on the counters and is silent otherwise", {
   ))))), "")
   expect_identical(said(list(list(zratio = list(counters = list(n_add = 5000))))), "")
   expect_identical(said(list(list())), "")
-})
-
-test_that("a fit past the shape range reports the isolated-edge counter", {
-  # The chain-runner layer: the counter is filled in the model and named in
-  # chain_runner, and nothing else spans the two. A real chain is the only
-  # thing that crosses that boundary.
-  set.seed(11)
-  q = 8L
-  y = matrix(rnorm(60 * q), 60, q)
-  spec = suppressWarnings(bgms:::bgm_spec(
-    x = y, model_type = "ggm", variable_type = "continuous",
-    interaction_prior_type = "normal", pairwise_scale = 0.5,
-    scale_prior_type = "gamma", scale_shape = 12, scale_rate = NA_real_,
-    scale_eta = 2, precision_graph_prior = "hierarchical",
-    update_method = "gibbs", iter = 60, warmup = 60, chains = 1, cores = 1,
-    seed = 3, display_progress = "none", verbose = FALSE
-  ))
-  raw = suppressWarnings(bgms:::run_sampler(spec))
-  ct = raw[[1]]$zratio$counters
-  expect_true("n_isolated" %in% names(ct))
-  expect_gt(ct[["n_isolated"]], 0)
-  # Every evaluation took the route; neither of the other two branches ran.
-  expect_equal(unname(ct[["n_pred"]]), 0)
-  expect_equal(unname(ct[["n_add"]]), 0)
-
-  # ... and the counter a real chain produced drives the notice, which closes
-  # the loop from the spec through the sampler to the user-facing output. The
-  # fit above ran with verbose = FALSE, so the spec-build message never fired
-  # and this is the only thing that would tell its user anything.
-  out = character(0)
-  withCallingHandlers(
-    bgms:::zratio_isolated_route_notice(raw, eta = 2),
-    message = function(m) {
-      out <<- c(out, conditionMessage(m))
-      invokeRestart("muffleMessage")
-    }
-  )
-  expect_match(paste(out, collapse = " "), "no other edges")
 })

@@ -118,23 +118,15 @@ inclusion probability. For a fixed inclusion probability \code{g = 0} and
 \code{A = 1}. When the errors per decision are not available,
 \code{|error_mean| * m * A} is used.
 }
-\section{Shapes below 0.5}{
+\section{When building the approximation fails}{
 
-Below a \code{gamma_prior()} shape of 0.5 the fit uses a simpler
+When building the approximation fails, the fit uses a simpler
 approximation. For an edge whose two variables have many neighbours in
 common it can fail, and that edge decision is then made without the
 ratio. The \code{zratio$counters} element of a chain's output records how
 often this happened (\code{n_collapsed}) and the largest number of common
 neighbours involved (\code{max_collapse_size}), and the fit prints a
 note.
-}
-
-\section{Shapes above 10}{
-
-Above a \code{gamma_prior()} shape of 10 every edge gets the ratio of an
-edge whose two variables have no other edges. \code{zratio$counters}
-records this as \code{n_isolated}, and the fit prints a note. The extra
-sweeps after sampling still run for such a fit.
 }
 
 \examples{

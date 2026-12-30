@@ -20,7 +20,8 @@
 //   cluster every node is a common neighbour, so si = sj = all block rows. For
 //   a bipartite bridge structure si = side-A rows and sj = side-B rows (both
 //   0-based into `a_blk`). Reuses the Schur+rank-2-SMW kernel, so the anchors
-//   are drawn from the same law the sampler uses. addc/tg/ihat/ghat/wt/psi0 are
+//   are drawn from the same law the sampler uses. q_mean and q_var are NA at
+//   Gamma shape 1; see ZRatioEngine::shape_averages. addc/tg/ihat/ghat/wt/psi0 are
 //   unused by the moment recipe (it reads only delta, eta, sigma = 1), but the
 //   engine constructor requires them, so pass the fit-time constants for the
 //   cell.
@@ -50,11 +51,21 @@ Rcpp::List zratio_block_oracle_moments(
     engine.set_oracle_params(delta, eta, &rng, n_sweep, burn, slab_cauchy,
                              alpha);
     double s1 = NA_REAL, s2 = NA_REAL;
-    bool ok = engine.block_oracle_moments(a_blk, si, sj, s1, s2);
+    arma::vec av(4, arma::fill::value(NA_REAL));
+    bool ok;
+    if (std::abs(alpha - 1.0) > 1e-12) {
+        ok = engine.shape_averages(a_blk, si, sj, av);
+        s1 = av[0];
+        s2 = av[1];
+    } else {
+        ok = engine.block_oracle_moments(a_blk, si, sj, s1, s2);
+    }
     return Rcpp::List::create(
         Rcpp::_["ok"] = ok,
         Rcpp::_["S1"] = s1,
         Rcpp::_["S2"] = s2,
+        Rcpp::_["q_mean"] = av[2],
+        Rcpp::_["q_var"] = av[3],
         Rcpp::_["im_proposed"] = engine.im_proposed(),
         Rcpp::_["im_accepted"] = engine.im_accepted(),
         Rcpp::_["n_slice_cap"] = engine.n_slice_cap()

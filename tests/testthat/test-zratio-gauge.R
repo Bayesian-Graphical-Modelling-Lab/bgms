@@ -221,54 +221,20 @@ test_that("a clean chain prints nothing", {
   expect_equal(s$per_chain$other_variables_max, 5L)
 })
 
-# A 16-variable prior draw under a dense-leaning Beta-Bernoulli prior with no
-# data: the feedback-amplified regime where the flip rate stays quiet but the
-# projected distortion is first-order. The Gamma-diagonal shape selects which
-# kernel the engine reaches, so both sides of the surface's deployment fence
-# run the same fixture.
-biased_evidence_free_fit = function(shape) {
-  sample_ggm_prior(
+test_that("an evidence-free fit with a large feedback factor is not flagged", {
+  skip_on_cran()
+  skip_unless_certification()
+  # A 16-variable prior draw under a dense-leaning Beta-Bernoulli prior with no
+  # data, where an error in the ratio is amplified. The predicted change of the
+  # inclusion probability stays under the threshold.
+  f = sample_ggm_prior(
     p = 16L, n_samples = 1200L, n_warmup = 500L,
     interaction_prior = normal_prior(scale = 0.5),
-    precision_scale_prior = gamma_prior(shape = shape, rate = 6),
+    precision_scale_prior = gamma_prior(shape = 2, rate = 6),
     spec = "hierarchical", edge_prior = beta_bernoulli_prior(9, 1),
     update_method = "gibbs",
     prior_normalizing_ratio_accuracy = TRUE, seed = 7L, verbose = FALSE
   )
-}
-
-test_that("a known-biased evidence-free fit fires the harm channel", {
-  skip_on_cran()
-  skip_unless_certification()
-  # Below the surface's deployment fence (.zratio_surface_shape_lo = 0.5) the
-  # engine falls back to the additive-counts saddle, and that coarse kernel is
-  # what this channel exists to police. The Gamma-shape constants are
-  # themselves unscored there, which is what the cell warns about; the fixture
-  # is chosen for the kernel it reaches, not as a certified cell.
-  f = suppressWarnings(biased_evidence_free_fit(0.4))
-  pc = f$prior_normalizing_ratio_accuracy$per_chain
-  expect_true(is.finite(pc$error_mean_mcse) && pc$error_mean_mcse > 0)
-  expect_true(is.finite(pc$inclusion_probability_change))
-  expect_gt(pc$feedback_factor, 5)
-  expect_gt(
-    pc$inclusion_probability_change,
-    f$prior_normalizing_ratio_accuracy$inclusion_probability_change_threshold
-  )
-  expect_true(pc$inclusion_probability_change_flag)
-  # Rung 1 stays quiet: the coarse kernel is invisible on the flip rate, which
-  # is why the harm channel is a separate one.
-  expect_lt(pc$fraction_decisions_changed, 0.01)
-})
-
-test_that("the deployed surface holds that fixture under the harm threshold", {
-  skip_on_cran()
-  skip_unless_certification()
-  # The same fixture at shape 2, which the surface's deployment range [0.5, 10]
-  # covers. The amplification is a property of the prior and the fit, so it
-  # stays first-order; the accurate kernel cuts the projected distortion about
-  # five-fold and the flag correctly stays down. This is the harm channel's
-  # negative control on a cell that is genuinely at risk.
-  f = biased_evidence_free_fit(2)
   pc = f$prior_normalizing_ratio_accuracy$per_chain
   expect_gt(pc$feedback_factor, 5)
   expect_lt(

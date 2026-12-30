@@ -82,46 +82,6 @@ test_that("the built surface tracks the gold oracle far tighter than additive", 
   expect_lt(err_surf, 0.4 * err_add)
 })
 
-test_that("the deployed route serves the surface at a non-unit shape", {
-  skip_unless_certification()
-  skip_on_cran()
-  # Deployment probe. Every accuracy figure in the validation program was
-  # scored on `logR`, the surface path; a fit takes `log_zratio`, the hot path.
-  # Those were not the same function: the hot path carried its own alpha == 1
-  # test, so a surface built and attached at a non-unit shape was silently
-  # ignored and the additive kernel served instead. Component-level scoring
-  # cannot certify deployment, so this asserts the deployed value IS the
-  # surface value -- not merely that it differs from the additive one, which
-  # would still pass under any future half-wired state that perturbs additive.
-  withr::local_options(
-    bgms.correction_table_cache = FALSE
-  )
-  q = 12
-  G = matrix(0L, q, q)
-  for(v in 3:q) G[1, v] = G[v, 1] = G[2, v] = G[v, 2] = 1L
-  for(a in 3:(q - 1)) for(b in (a + 1):q) G[a, b] = G[b, a] = 1L
-
-  # The claim is that two routes over one surface return the same value, which
-  # does not depend on how well that surface is anchored: an eight-variable hull
-  # leaves the ten-node mediating block extrapolating past its boundary, and the
-  # two routes have to agree there too. Anchoring the full block instead costs
-  # three times as long and asserts nothing further.
-  for(alpha in c(0.5, 2)) {
-    zc = bgms:::zratio_constants(0.5 * log(12), 2, alpha = alpha)
-    surf = bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 1L)
-    expect_false(is.null(surf), label = paste("surface built at shape", alpha))
-    res = test_zratio_surface_eval(
-      G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
-      surf, zc$delta, zc$eta, FALSE, alpha
-    )
-    expect_equal(
-      res$log_zratio, res$logR,
-      tolerance = 1e-12,
-      label = sprintf("deployed route at shape %g", alpha)
-    )
-  }
-})
-
 test_that("anchors are drawn at the cell's own Gamma shape", {
   skip_on_cran()
   # The oracle's shape argument defaults to the exponential, so an anchor helper
@@ -142,41 +102,6 @@ test_that("anchors are drawn at the cell's own Gamma shape", {
   expect_false(is.null(a2))
   expect_true(abs(a1$S1 - a2$S1) / a1$S1 > 1e-6)
   expect_true(abs(a1$S2 - a2$S2) / a1$S2 > 1e-6)
-})
-
-test_that("the build fences shapes outside the validated range", {
-  skip_on_cran()
-  skip_unless_certification()
-  withr::local_options(
-    bgms.correction_table_cache = FALSE
-  )
-  # The deployment range is [.zratio_surface_shape_lo, .zratio_surface_shape_hi]
-  # and zratio_build_surfaces is its single owner, so the contract is read off
-  # those two constants rather than restated as literals.
-  lo = bgms:::.zratio_surface_shape_lo
-  hi = bgms:::.zratio_surface_shape_hi
-  expect_equal(c(lo, hi), c(0.5, 10))
-
-  # Inside the range the build proceeds -- at both endpoints and at interior
-  # shapes, which are interpolated rather than separately scored.
-  for(shape in c(lo, 2.5, 5, hi)) {
-    zc = bgms:::zratio_constants(0.5 * log(12), 2, alpha = shape)
-    expect_false(
-      is.null(bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 1L)),
-      label = sprintf("surface built at shape %g", shape)
-    )
-  }
-  # Outside it no surface is built and the engine keeps the route the fence
-  # assigns: the isolated-edge ratio above the range, the additive path below.
-  for(shape in c(0.25, 12)) {
-    zc = suppressWarnings(
-      bgms:::zratio_constants(0.5 * log(12), 2, alpha = shape)
-    )
-    expect_null(
-      bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 1L),
-      label = sprintf("surface at shape %g", shape)
-    )
-  }
 })
 
 test_that("the build announcement follows the caller, not just the option", {
@@ -276,20 +201,6 @@ test_that("a non-unit shape gets a raised anchor budget", {
   sweeps = function(alpha) bgms:::zratio_anchor_grids(40L, alpha)$cn$sweeps
   expect_equal(sweeps(2), 2L * sweeps(1))
   expect_equal(sweeps(0.5), 4L * sweeps(1))
-})
-
-test_that("the message for a shape below the range names the limit and the fallback", {
-  withr::local_options(bgms.verbose = TRUE)
-  # Below the range, where the additive kernel is what actually serves. A shape
-  # ABOVE the range no longer reaches the additive path at all -- it routes to
-  # the isolated-edge ratio, and its wording is pinned in
-  # test-zratio-isolated-edge-routing.R.
-  # The wording is a function of the cell's shape and rate alone, so those two
-  # fields are supplied directly; building the cell's constants would cost
-  # seconds and none of them are read.
-  zc = list(alpha = 0.25, eta = 2)
-  expect_message(bgms:::zratio_surface_fence_message(zc), "is below 0.5")
-  expect_message(bgms:::zratio_surface_fence_message(zc), "simpler approximation")
 })
 
 test_that("the surface build is invariant to the core count", {

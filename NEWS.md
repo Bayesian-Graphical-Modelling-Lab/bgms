@@ -38,6 +38,17 @@ released from this line yet.
 
 ## Bug fixes
 
+* `bgm()` and `sample_ggm_prior()` use a corrected ratio of normalizing
+  constants under the hierarchical prior specification when the Gamma prior on
+  the precision diagonal has a shape other than 1. The old ratio applied the
+  Gamma prior to only part of the diagonal elements of the two variables of an
+  edge.
+
+* Under the hierarchical prior specification the ratio of normalizing constants
+  is calculated in the same way at every shape of the Gamma prior on the
+  precision diagonal. The separate calculations for shapes below 0.5 and above
+  10 are removed, with their messages and the `n_isolated` counter.
+
 * `predict()` returned ordinal responses as the internal 0-based codes rather
   than the categories of the data. `type = "response"` now maps predictions
   back through the fit's recode map (including the Blume-Capel reference
@@ -1009,9 +1020,8 @@ logarithm.
 
 * The approximation is used for `gamma_prior()` shapes from 0.5 to 10. Apart
   from shape 1, it was compared with an MCMC reference only at the shapes 0.5,
-  2, 3, 5 and 10. `?bgm` gives the conditions of those comparisons. Above shape
-  10 every edge gets the ratio of an edge whose two variables have no other
-  edges. That ratio leaves out the effect of the other edges. The effect was
+  2, 3, 5 and 10. Above shape 10 every edge gets the ratio of an edge whose
+  two variables have no other edges. That ratio leaves out the effect of the other edges. The effect was
   computed by MCMC at the shapes 10, 12, 15 and 20, with a standardized rate
   `eta` of 1 or 2.
   Below shape 0.5, or when building the approximation fails, a simpler
