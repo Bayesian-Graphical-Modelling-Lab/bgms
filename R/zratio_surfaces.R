@@ -486,9 +486,9 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
     #   N(c) = int int ((x1 + q1) (x2 + q2))^(alpha - 1) exp(-eta (x1 + x2))
     #          (x1 x2 - c^2)^delta dx1 dx2
     #   D(c) = int f(k) N(c - k) dk, with f the interaction prior.
-    # The tables hold log N and log D at c = r sqrt(q1 q2), and their logs after
-    # averaging over r. The distribution of r is approximated by a symmetric one
-    # with r^2 ~ Beta(1 / 2, (1 / v - 1) / 2), where v = E[r^2].
+    # The tables hold log N and log D at c = r sqrt(q1 q2), and the logs of the
+    # averages of N and D over r. The distribution of r is approximated by a
+    # symmetric one with r^2 ~ Beta(1 / 2, (1 / v - 1) / 2), where v = E[r^2].
     eta = zc$eta
     # Gauss nodes and weights from the recurrence coefficients of a distribution.
     gauss = function(a, b) {
@@ -526,14 +526,14 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
 
     nr = 41
     root_v = seq(0, 1, length.out = nr)
+    k = seq_len(79)
     r_nodes = lapply(pmin(pmax(root_v^2, 1e-6), 1 - 1e-6), function(v) {
-      k = seq_len(79)
       b = k * (k + 1 / v - 3) / ((2 * k + 1 / v - 2) * (2 * k + 1 / v - 4))
       b[1] = v # the general expression is 0 / 0 at v = 1 / 2
-      gauss(numeric(80), b)
+      gauss(numeric(length(k) + 1), b)
     })
-    r_abs = abs(vapply(r_nodes, `[[`, numeric(80), "x"))
-    r_w = vapply(r_nodes, `[[`, numeric(80), "w")
+    r_abs = abs(vapply(r_nodes, `[[`, numeric(length(k) + 1), "x"))
+    r_w = vapply(r_nodes, `[[`, numeric(length(k) + 1), "w")
     out = array(0, c(nr, nq, nq, 4))
     for(a in seq_len(nq)) {
       for(b in seq_len(a)) {
@@ -560,8 +560,8 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
       mean_absent = out[, , , 1], mean_present = out[, , , 2],
       at_r_absent = out[, , , 3], at_r_present = out[, , , 4],
       r_step = root_v[2], q_step = q_step,
-      gamma_x = vapply(gam, function(g) pmax(g$x, 0), numeric(5)),
-      gamma_w = vapply(gam, `[[`, numeric(5), "w"), var_step = var_step
+      gamma_x = vapply(gam, function(g) pmax(g$x, 0), numeric(length(i))),
+      gamma_w = vapply(gam, `[[`, numeric(length(i)), "w"), var_step = var_step
     )
   }
   if(verbose) {

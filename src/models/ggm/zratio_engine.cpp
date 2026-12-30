@@ -23,9 +23,6 @@ static constexpr double kPivotFloor = 1e-12;
 static constexpr int kSliceOutCap = 20;
 static constexpr int kSliceShrinkCap = 50;
 
-// Rows of ShapeTables::gamma_x, set in R/zratio_surfaces.R.
-static constexpr int kGaussNodes = 5;
-
 double ZRatioEngine::log_pivot_(double xi, double q, double rest2) const {
     return delta_ * MY_LOG(xi) - beta_ * (xi + rest2 / xi) +
            (alpha_ - 1.0) * MY_LOG(xi + q);
@@ -602,24 +599,30 @@ double ZRatioEngine::surface_logr_(const arma::imat& G) {
         }
         const ShapeTables& tb = *shape_;
         const int nq = static_cast<int>(tb.mean_absent.n_cols);
-        // q1 and q2 are taken to be independent Gamma variables.
-        double node_w[2][kGaussNodes], grid_w[2][kGaussNodes][4];
-        int grid_at[2][kGaussNodes];
+        const int n_nodes = static_cast<int>(tb.gamma_x.n_rows);
+        // q1 and q2 are taken to be independent Gamma variables. The nodes for
+        // the variance of q1 (s = 0) or q2 (s = 1) lie between columns col[s]
+        // and col[s] + 1 of gamma_x.
+        int col[2];
+        double frac[2];
         for (int s = 0; s < 2; ++s) {
             const double* q = sum[2 + s];
             const double rel = q[0] > 0.0 ? q[1] / (q[0] * q[0]) : 0.0;
             const int last = static_cast<int>(tb.gamma_x.n_cols) - 1;
             const double pos = std::min(rel / tb.var_step, static_cast<double>(last));
-            const int k = std::min(static_cast<int>(pos), last - 1);
-            const double u = pos - k;
-            for (int a = 0; a < kGaussNodes; ++a) {
-                const double x =
-                    q[0] * ((1 - u) * tb.gamma_x(a, k) + u * tb.gamma_x(a, k + 1));
-                node_w[s][a] = (1 - u) * tb.gamma_w(a, k) + u * tb.gamma_w(a, k + 1);
-                grid_at[s][a] =
-                    lagrange4_(std::sqrt(x) / tb.q_step, nq, grid_w[s][a]);
-            }
+            col[s] = std::min(static_cast<int>(pos), last - 1);
+            frac[s] = pos - col[s];
         }
+        // Node a of q1 or q2: sets its weight and the interpolation weights w4,
+        // and returns its position in the grid of the tables.
+        auto node = [&](int s, int a, double* w4, double& weight) {
+            const int k = col[s];
+            const double u = frac[s];
+            const double x = sum[2 + s][0] * ((1 - u) * tb.gamma_x(a, k) +
+                                              u * tb.gamma_x(a, k + 1));
+            weight = (1 - u) * tb.gamma_w(a, k) + u * tb.gamma_w(a, k + 1);
+            return lagrange4_(std::sqrt(x) / tb.q_step, nq, w4);
+        };
         int at[3];
         double w[3][4];
         const double prod = sum[2][0] * sum[3][0];
@@ -627,13 +630,12 @@ double ZRatioEngine::surface_logr_(const arma::imat& G) {
         at[0] = lagrange4_(std::sqrt(r2) / tb.r_step,
                            static_cast<int>(tb.mean_absent.n_rows), w[0]);
         double absent = 0.0, present = 0.0;
-        for (int b = 0; b < kGaussNodes; ++b) {
-            at[2] = grid_at[1][b];
-            std::copy(grid_w[1][b], grid_w[1][b] + 4, w[2]);
-            for (int a = 0; a < kGaussNodes; ++a) {
-                at[1] = grid_at[0][a];
-                std::copy(grid_w[0][a], grid_w[0][a] + 4, w[1]);
-                const double z = node_w[0][a] * node_w[1][b];
+        for (int b = 0; b < n_nodes; ++b) {
+            double weight_a, weight_b;
+            at[2] = node(1, b, w[2], weight_b);
+            for (int a = 0; a < n_nodes; ++a) {
+                at[1] = node(0, a, w[1], weight_a);
+                const double z = weight_a * weight_b;
                 absent += z * MY_EXP(read_table_(tb.mean_absent, at, w));
                 present += z * MY_EXP(read_table_(tb.mean_present, at, w));
             }

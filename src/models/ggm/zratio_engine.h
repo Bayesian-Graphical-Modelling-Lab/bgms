@@ -22,7 +22,7 @@
  * At a Gamma shape other than 1 it contains all neighbours of i and j.
  */
 struct ZRatioBlock {
-    bool valid = false;   ///< false: one side empty (isolated-edge ratio)
+    bool valid = false;   ///< false: no other node affects the ratio
     int m = 0;            ///< number of mediating nodes
     int ncn = 0;          ///< common-neighbour nodes
     int cne = 0;          ///< edges among the common neighbours
