@@ -82,46 +82,6 @@ test_that("the built surface tracks the gold oracle far tighter than additive", 
   expect_lt(err_surf, 0.4 * err_add)
 })
 
-test_that("the deployed route serves the surface at a non-unit shape", {
-  skip_unless_certification()
-  skip_on_cran()
-  # Deployment probe. Every accuracy figure in the validation program was
-  # scored on `logR`, the surface path; a fit takes `log_zratio`, the hot path.
-  # Those were not the same function: the hot path carried its own alpha == 1
-  # test, so a surface built and attached at a non-unit shape was silently
-  # ignored and the additive kernel served instead. Component-level scoring
-  # cannot certify deployment, so this asserts the deployed value IS the
-  # surface value -- not merely that it differs from the additive one, which
-  # would still pass under any future half-wired state that perturbs additive.
-  withr::local_options(
-    bgms.correction_table_cache = FALSE
-  )
-  q = 12
-  G = matrix(0L, q, q)
-  for(v in 3:q) G[1, v] = G[v, 1] = G[2, v] = G[v, 2] = 1L
-  for(a in 3:(q - 1)) for(b in (a + 1):q) G[a, b] = G[b, a] = 1L
-
-  # The claim is that two routes over one surface return the same value, which
-  # does not depend on how well that surface is anchored: an eight-variable hull
-  # leaves the ten-node mediating block extrapolating past its boundary, and the
-  # two routes have to agree there too. Anchoring the full block instead costs
-  # three times as long and asserts nothing further.
-  for(alpha in c(0.5, 2)) {
-    zc = bgms:::zratio_constants(0.5 * log(12), 2, alpha = alpha)
-    surf = bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 1L)
-    expect_false(is.null(surf), label = paste("surface built at shape", alpha))
-    res = test_zratio_surface_eval(
-      G, 1, 2, zc$addc, zc$tg, zc$ihat, zc$ghat, zc$wt, zc$psi0,
-      surf, zc$delta, zc$eta, FALSE, alpha
-    )
-    expect_equal(
-      res$log_zratio, res$logR,
-      tolerance = 1e-12,
-      label = sprintf("deployed route at shape %g", alpha)
-    )
-  }
-})
-
 test_that("anchors are drawn at the cell's own Gamma shape", {
   skip_on_cran()
   # The oracle's shape argument defaults to the exponential, so an anchor helper

@@ -21,15 +21,14 @@ hier_prior_run = function(q, delta, sigma, p_inc, um, edge_prior = NULL,
   )
 }
 
-test_that("hierarchical graph marginal holds at gamma shapes", {
+test_that("the ratio of normalizing constants is right at other Gamma shapes", {
   skip_on_cran()
   skip_if(
     !identical(Sys.getenv("BGMS_RUN_SLOW_TESTS"), "true"),
     "Set BGMS_RUN_SLOW_TESTS=true to run the gamma-shape identity cells"
   )
-  # The generalized constants carry the diagonal Gamma shape through every
-  # channel and the oracle sweep; the graph law must hold away from the
-  # exponential (shape = 1) cell on both update methods.
+  # With the right ratio of normalizing constants the share of included edges
+  # in draws from the prior equals the edge prior. A wrong ratio shifts it.
   for(shape in c(0.5, 2)) {
     for(um in c("adaptive-metropolis", "gibbs")) {
       d = sample_ggm_prior(
@@ -41,7 +40,7 @@ test_that("hierarchical graph marginal holds at gamma shapes", {
         verbose = FALSE
       )
       expect_lt(
-        abs(mean(d$edge_indicators) - 0.3), 0.02,
+        abs(mean(d$edge_indicators) - 0.3), 0.005,
         label = paste0("shape = ", shape, ", ", um)
       )
     }
