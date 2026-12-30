@@ -378,14 +378,11 @@ build_output_bgm = function(spec, raw) {
       )
   }
 
-  # A fit that left the validated range of the surface, in shape or in block
-  # size, gets a notice also when the gauge is switched off. The three notices
-  # read the per-chain counters, which record what the chains did.
+  # A fit in which the simpler approximation failed, or in which the surface
+  # was used beyond its block-size range, gets a notice also when the gauge is
+  # switched off. The two notices read the per-chain counters, which record
+  # what the chains did.
   if(!is.null(zratio_chains) && isTRUE(getOption("bgms.verbose", TRUE))) {
-    zratio_isolated_route_notice(
-      zratio_chains,
-      eta = zratio_eta(pr$pairwise_scale, pr$scale_rate, pr$scale_eta)
-    )
     zratio_collapse_notice(zratio_chains)
     zratio_extrapolation_notice(zratio_chains)
   }

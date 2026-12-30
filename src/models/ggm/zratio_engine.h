@@ -215,15 +215,6 @@ public:
     bool has_surface() const { return has_surface_; }
 
     /**
-     * Switches the mediating correction off. log_zratio then returns the
-     * isolated-edge ratio log(psi0) for every edge, and neither the surface nor
-     * the additive saddle runs. R sets this for a Gamma shape above
-     * .zratio_surface_shape_hi (zratio_mediation_off in R/zratio_surfaces.R).
-     */
-    void set_mediation_off(bool off) { mediation_off_ = off; }
-    bool mediation_off() const { return mediation_off_; }
-
-    /**
      * Surface-path moments for the edge (i, j): decompose the mediating block,
      * accumulate per-component (S1, S2), and return logR = log saddle_ratio.
      * Fills `comps` with the decomposition for inspection. Returns false when
@@ -327,10 +318,6 @@ public:
     long n_miss() const { return n_miss_; }
     long n_pred() const { return n_pred_; }
     long n_add() const { return n_add_; }
-    /// Edges served the isolated-edge ratio under set_mediation_off. Counted
-    /// separately from n_add so a fit shows which route it actually took: with
-    /// the flag live this is every evaluation and n_pred = n_add = 0.
-    long n_isolated() const { return n_isolated_; }
     /// Additive-kernel evaluations whose first moment was non-positive, so the
     /// saddle map returned 1.0 and the log-ratio was DISCARDED rather than
     /// approximated. Counts only the additive branch, which is the only route
@@ -506,8 +493,6 @@ private:
 
     // Absolute-moment surfaces (inert unless set_surface ran).
     bool has_surface_ = false;
-    // Isolated-edge routing (inert unless set_mediation_off ran).
-    bool mediation_off_ = false;
     SurfaceFamily surf_cn_, surf_bip_;
     // Set only for a Gamma shape other than 1.
     SurfaceFamily surf_q_;
@@ -541,7 +526,7 @@ private:
     std::unordered_map<std::array<int, 5>, std::pair<double, double>, IntSeqHash>
         comp_cache_;
     long n_hit_ = 0, n_miss_ = 0;
-    long n_pred_ = 0, n_add_ = 0, n_isolated_ = 0, n_collapsed_ = 0;
+    long n_pred_ = 0, n_add_ = 0, n_collapsed_ = 0;
     long n_collapsed_ret_ = 0;
     int max_collapse_size_ = 0, max_collapse_size_ret_ = 0;
     long n_extrap_ = 0;
@@ -592,9 +577,9 @@ private:
 
 /**
  * Build the engine for one fit from the R-side `zratio` spec list
- * (R/zratio_surfaces.R, zratio_spec_list): constants, oracle parameters, the
- * absolute-moment surfaces when R attached them, and the isolated-edge routing
- * flag when R set it. The rng pointer is rebound per chain clone by the model.
+ * (R/zratio_surfaces.R, zratio_spec_list): constants, oracle parameters, and
+ * the absolute-moment surfaces when R attached them. The rng pointer is
+ * rebound per chain clone by the model.
  *
  * One builder for every caller -- both samplers and the test interface -- so a
  * spec field cannot be honoured on one route and ignored on another. The
@@ -639,10 +624,6 @@ inline std::shared_ptr<ZRatioEngine> zratio_engine_from_spec(
         engine->set_surface(surface_family_from_list(zsurf["cn"]),
                             surface_family_from_list(zsurf["bip"]), q,
                             q_small, tables);
-    }
-    if (zs.containsElementNamed("mediation_off") &&
-        Rcpp::as<bool>(zs["mediation_off"])) {
-        engine->set_mediation_off(true);
     }
     engine->set_oracle_params(Rcpp::as<double>(zs["delta"]),
                               Rcpp::as<double>(zs["eta"]), nullptr,

@@ -99,20 +99,14 @@
 #'       either statistic.}
 #'   }
 #'
-#' @section Shapes below 0.5:
-#'   Below a \code{gamma_prior()} shape of 0.5 the fit uses a simpler
+#' @section When building the approximation fails:
+#'   When building the approximation fails, the fit uses a simpler
 #'   approximation. For an edge whose two variables have many neighbours in
 #'   common it can fail, and that edge decision is then made without the
 #'   ratio. The \code{zratio$counters} element of a chain's output records how
 #'   often this happened (\code{n_collapsed}) and the largest number of common
 #'   neighbours involved (\code{max_collapse_size}), and the fit prints a
 #'   note.
-#'
-#' @section Shapes above 10:
-#'   Above a \code{gamma_prior()} shape of 10 every edge gets the ratio of an
-#'   edge whose two variables have no other edges. \code{zratio$counters}
-#'   records this as \code{n_isolated}, and the fit prints a note. The extra
-#'   sweeps after sampling still run for such a fit.
 #'
 #' @examples
 #' \donttest{
@@ -425,61 +419,6 @@ zratio_counter_blocks = function(chains) {
 }
 
 # ------------------------------------------------------------------------------
-# zratio_isolated_route_notice
-# ------------------------------------------------------------------------------
-# One graceful, per-fit notice when the hierarchical prior served the
-# isolated-edge ratio because the Gamma diagonal shape sits past the surface's
-# validated range (zratio_mediation_off). The engine tallies `n_isolated` per
-# chain, so this fires on what the fit actually did rather than on what the spec
-# intended -- the spec-build message states the policy before the chains launch,
-# and this states the outcome after they finish.
-#
-# When eta is above .zratio_mediation_off_eta_hi, the notice adds the values of
-# eta at which the effect of the other edges was computed and the eta of the fit.
-#
-# @param chains  Raw per-chain sampler output.
-# @param eta     The fit's standardized diagonal rate.
-#
-# Returns invisible(TRUE) when a notice was emitted.
-# ------------------------------------------------------------------------------
-zratio_isolated_route_notice = function(chains, eta) {
-  counters = zratio_counter_blocks(chains)
-  if(length(counters) == 0) {
-    return(invisible(FALSE))
-  }
-  n_iso = sum(vapply(counters, zratio_counter, numeric(1), "n_isolated"))
-  if(n_iso <= 0) {
-    return(invisible(FALSE))
-  }
-  covered = is.finite(eta) && eta <= .zratio_mediation_off_eta_hi
-  message(sprintf(
-    paste0(
-      "Note: under the hierarchical prior specification, the shape of the ",
-      "Gamma prior on the precision diagonal is above %s, the largest shape ",
-      "at which the approximation of the ratio of normalizing constants was ",
-      "compared with an MCMC reference. All %s edge decisions in this fit ",
-      "used the ratio of an edge whose two variables have no other edges, so ",
-      "the effect of the other edges on the ratio is left out.%s"
-    ),
-    format(.zratio_surface_shape_hi),
-    format(n_iso, big.mark = ",", scientific = FALSE),
-    if(covered) {
-      ""
-    } else {
-      sprintf(
-        paste0(
-          " That effect was computed at eta 1 and %s and was larger at %s. ",
-          "This fit has eta = %s."
-        ),
-        format(.zratio_mediation_off_eta_hi),
-        format(.zratio_mediation_off_eta_hi), format(eta)
-      )
-    }
-  ))
-  invisible(TRUE)
-}
-
-# ------------------------------------------------------------------------------
 # zratio_collapse_notice
 # ------------------------------------------------------------------------------
 # One graceful, per-fit notice when the hierarchical prior's additive fallback
@@ -517,27 +456,25 @@ zratio_collapse_notice = function(chains) {
     # only says nothing about the stored draws.
     message(sprintf(
       paste0(
-        "Note: under the hierarchical prior specification with a Gamma shape ",
-        "below %s, the simpler approximation of the ratio of normalizing ",
-        "constants failed in %s edge decisions, all during warmup. The ",
-        "sampler starts from the complete graph, so this can happen early in ",
-        "warmup. No decision after warmup was affected."
+        "Note: under the hierarchical prior specification, the simpler ",
+        "approximation of the ratio of normalizing constants failed in %s ",
+        "edge decisions, all during warmup. The sampler starts from the ",
+        "complete graph, so this can happen early in warmup. No decision ",
+        "after warmup was affected."
       ),
-      format(.zratio_surface_shape_lo),
       format(n_collapsed, big.mark = ",", scientific = FALSE)
     ))
     return(invisible(TRUE))
   }
   message(sprintf(
     paste0(
-      "Note: under the hierarchical prior specification with a Gamma shape ",
-      "below %s, the simpler approximation of the ratio of normalizing ",
-      "constants failed in %s edge decisions after warmup (%s in the whole ",
-      "run), and those decisions were made without the ratio. The largest ",
-      "number of common neighbours involved was %d. See ",
-      "?summarize_prior_normalizing_ratio_accuracy, section 'Shapes below 0.5'."
+      "Note: under the hierarchical prior specification, the simpler ",
+      "approximation of the ratio of normalizing constants failed in %s edge ",
+      "decisions after warmup (%s in the whole run), and those decisions ",
+      "were made without the ratio. The largest number of common neighbours ",
+      "involved was %d. See ?summarize_prior_normalizing_ratio_accuracy, ",
+      "section 'When building the approximation fails'."
     ),
-    format(.zratio_surface_shape_lo),
     format(n_ret, big.mark = ",", scientific = FALSE),
     format(n_collapsed, big.mark = ",", scientific = FALSE),
     as.integer(max_ret)

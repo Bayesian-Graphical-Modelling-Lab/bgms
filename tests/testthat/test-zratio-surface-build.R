@@ -144,41 +144,6 @@ test_that("anchors are drawn at the cell's own Gamma shape", {
   expect_true(abs(a1$S2 - a2$S2) / a1$S2 > 1e-6)
 })
 
-test_that("the build fences shapes outside the validated range", {
-  skip_on_cran()
-  skip_unless_certification()
-  withr::local_options(
-    bgms.correction_table_cache = FALSE
-  )
-  # The deployment range is [.zratio_surface_shape_lo, .zratio_surface_shape_hi]
-  # and zratio_build_surfaces is its single owner, so the contract is read off
-  # those two constants rather than restated as literals.
-  lo = bgms:::.zratio_surface_shape_lo
-  hi = bgms:::.zratio_surface_shape_hi
-  expect_equal(c(lo, hi), c(0.5, 10))
-
-  # Inside the range the build proceeds -- at both endpoints and at interior
-  # shapes, which are interpolated rather than separately scored.
-  for(shape in c(lo, 2.5, 5, hi)) {
-    zc = bgms:::zratio_constants(0.5 * log(12), 2, alpha = shape)
-    expect_false(
-      is.null(bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 1L)),
-      label = sprintf("surface built at shape %g", shape)
-    )
-  }
-  # Outside it no surface is built and the engine keeps the route the fence
-  # assigns: the isolated-edge ratio above the range, the additive path below.
-  for(shape in c(0.25, 12)) {
-    zc = suppressWarnings(
-      bgms:::zratio_constants(0.5 * log(12), 2, alpha = shape)
-    )
-    expect_null(
-      bgms:::zratio_build_surfaces(zc, max_size = 8L, cores = 1L),
-      label = sprintf("surface at shape %g", shape)
-    )
-  }
-})
-
 test_that("the build announcement follows the caller, not just the option", {
   withr::local_options(
     bgms.correction_table_cache = FALSE,
@@ -276,20 +241,6 @@ test_that("a non-unit shape gets a raised anchor budget", {
   sweeps = function(alpha) bgms:::zratio_anchor_grids(40L, alpha)$cn$sweeps
   expect_equal(sweeps(2), 2L * sweeps(1))
   expect_equal(sweeps(0.5), 4L * sweeps(1))
-})
-
-test_that("the message for a shape below the range names the limit and the fallback", {
-  withr::local_options(bgms.verbose = TRUE)
-  # Below the range, where the additive kernel is what actually serves. A shape
-  # ABOVE the range no longer reaches the additive path at all -- it routes to
-  # the isolated-edge ratio, and its wording is pinned in
-  # test-zratio-isolated-edge-routing.R.
-  # The wording is a function of the cell's shape and rate alone, so those two
-  # fields are supplied directly; building the cell's constants would cost
-  # seconds and none of them are read.
-  zc = list(alpha = 0.25, eta = 2)
-  expect_message(bgms:::zratio_surface_fence_message(zc), "is below 0.5")
-  expect_message(bgms:::zratio_surface_fence_message(zc), "simpler approximation")
 })
 
 test_that("the surface build is invariant to the core count", {

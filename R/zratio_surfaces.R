@@ -7,10 +7,7 @@
 # mediating block into disjoint components and sums the per-component surface
 # moments (C++ log_zratio surface branch), replacing the online ridge-OLS
 # correction. eta is a build parameter, not a switch: the surface is built at
-# the analysis's own eta and used at every eta. For a Gamma shape outside
-# [.zratio_surface_shape_lo, .zratio_surface_shape_hi] zratio_build_surfaces
-# returns NULL. The engine then uses the additive path below the range and the
-# isolated-edge ratio above it.
+# the analysis's own eta and used at every eta.
 #
 # Anchors are drawn from the sampler's own kernel via the C++ bare-component
 # oracle (zratio_block_oracle_moments). Short chains suffice: the low-order fit
@@ -173,73 +170,6 @@ zratio_cap_tier = function(jobs, cap, dens) {
   rbind(jobs, expand.grid(n = as.numeric(cap), d = dens))
 }
 
-# Range of Gamma shapes for which the surface is built. Below it the engine
-# uses the additive path, and above it the isolated-edge ratio
-# (zratio_mediation_off). The C++ side does not test the shape. It uses a
-# surface when one is attached.
-.zratio_surface_shape_lo = 0.5
-.zratio_surface_shape_hi = 10
-
-# Largest diagonal rate the isolated-edge routing below is measured at. Every
-# gate in this program was scored at eta 1 and 2, and mediation grows with eta
-# (measured at shape 10: eta 2 exceeds eta 1 by ~3.3x, so the bound is set at
-# the eta-2 end and does not transfer upward by argument). Past this the same
-# route deploys -- the additive alternative is no better there and one rule is
-# better than two -- but the bound is not claimed, and the user is told so.
-.zratio_mediation_off_eta_hi = 2
-
-# ------------------------------------------------------------------------------
-# zratio_mediation_off
-# ------------------------------------------------------------------------------
-# TRUE when the fit deploys the isolated-edge ratio log(psi0) with the mediating
-# correction switched off: the route past the top of the surface's validated
-# shape range.
-#
-# The alternative there is the additive saddle, which is not a coarser version
-# of the correction but a broken one on common-neighbour mediating blocks: it
-# returns essentially zero and discards the entire log-ratio (MEASURED at
-# shape 10, eta 2, k = 20..42: additive error 0.0478 against a gold of 0.0478,
-# 16x outside the 0.003-nat envelope). Serving log(psi0) instead is exact for an
-# unmediated edge and drops only the mediation, and past shape 10 the Gamma
-# diagonal concentrates the precision diagonal until mediation dies:
-#
-#   MEASURED max |gold - log(psi0)|, eta 2, block-Gibbs gold
-#     shape 10   2.84e-04   (22 cells: both families, both eta, sizes 20-100)
-#     shape 12   2.18e-04   (k = 42 and k = 100 at the measured shape-12 bump)
-#     shape 15   1.37e-04   (k = 42)
-#     shape 20   6.22e-05   (k = 42)
-#
-# so the whole error of this route is at most 2.84e-04 nats, roughly a tenth of
-# the 0.003-nat envelope every accuracy claim in this program lives in. The
-# decay is NOT pointwise monotone in shape (shape 12 sits above shape 10), so
-# the claim rests on the measured band maximum and not on a monotonicity
-# argument. The constants feeding psi0 are certified to 4.3e-08 through shape 20
-# (nleg = 128; R/zratio_tables.R).
-#
-# One rule for both component families: mediation is negligible for both at
-# these shapes, and two fallback routes would be interface surface with nothing
-# to buy.
-#
-# This route is one-sided on purpose, and the asymmetry is the whole argument.
-# Below .zratio_surface_shape_lo the additive path stays, and this route must
-# NOT be extended down there. Mediation is what the route discards, and it grows
-# as the shape falls -- MEASURED at k = 42, eta 2, the band maximum runs
-#
-#   shape           10        5        3        2
-#   max mediation   2.8e-04   0.0408   0.161    0.307
-#
-# so the route above the range is justified by mediation dying, while below it
-# the same route would discard something large. It would be measurably wrong by
-# construction, not merely unvalidated. The additive kernel serving there has a
-# known limitation of its own (it discards the ratio on common-neighbour blocks
-# above a delta-dependent size, measured at 12-32 variables and out of reach on
-# small models; certification/zratio_additive_collapse_map.R and
-# zratio_collapse_reachability.R),
-# and that is documented rather than traded for a worse approximation.
-zratio_mediation_off = function(zc) {
-  isTRUE(zc$alpha > .zratio_surface_shape_hi)
-}
-
 # ------------------------------------------------------------------------------
 # zratio_anchor_grids
 # ------------------------------------------------------------------------------
@@ -319,10 +249,9 @@ zratio_anchor_grids_empty = function(cap) {
 # component's two moments from its size and density, for the constants `zc`
 # from zratio_cell_constants(). Returns list(cn = <family>, bip = <family>),
 # at a shape other than 1 with the elements q, q_small and tables that
-# ZRatioEngine::set_surface describes, or NULL when the shape is outside
-# [.zratio_surface_shape_lo, .zratio_surface_shape_hi] or max_size is too
-# small to fit them. max_size is the largest component size the two functions
-# are fitted on.
+# ZRatioEngine::set_surface describes, or NULL when max_size is too small to
+# fit them. max_size is the largest component size the two functions are fitted
+# on.
 # `verbose` governs the build announcement and the completion line. It
 # defaults to the bgms.verbose option; zratio_attach_surface passes the fit's
 # own flag.
@@ -331,10 +260,6 @@ zratio_build_surfaces = function(zc, max_size = .zratio_surface_size_cap,
                                  verbose = isTRUE(
                                    getOption("bgms.verbose", TRUE)
                                  )) {
-  if(zc$alpha < .zratio_surface_shape_lo ||
-    zc$alpha > .zratio_surface_shape_hi) {
-    return(NULL)
-  }
   cap = as.integer(max_size)
   general_shape = abs(zc$alpha - 1) > 1e-12
   # With three variables the ratio is exact at shape 1 only. The smallest grid
@@ -621,45 +546,14 @@ zratio_surface_build_cores = function(fit_cores) {
   normalize_parallel_cores(cores)
 }
 
-# Prints why no approximation was built: the shape is above the checked range,
-# below it, there are too few variables, or the build failed.
+# Prints why no approximation was built: there are too few variables, or the
+# build failed.
 #
 # @param zc    Cell constants.
 # @param size  Size cap the build was asked for; NA when unknown, which skips
 #              the too-small branch.
 zratio_surface_fence_message = function(zc, size = NA_integer_) {
-  if(zratio_mediation_off(zc)) {
-    message(
-      "Hierarchical prior specification: the shape of the Gamma prior on the ",
-      "precision diagonal (", format(zc$alpha), ") is above ",
-      format(.zratio_surface_shape_hi), ", the largest shape at which the ",
-      "approximation of the ratio of normalizing constants was compared with ",
-      "an MCMC reference. The fit uses for every edge the ratio of an edge ",
-      "whose two variables have no other edges, so the effect of the other ",
-      "edges on the ratio is left out."
-    )
-    if(zc$eta > .zratio_mediation_off_eta_hi) {
-      message(
-        "Hierarchical prior specification: the effect of the other edges on ",
-        "the ratio was computed at eta 1 and ",
-        format(.zratio_mediation_off_eta_hi), " and was larger at ",
-        format(.zratio_mediation_off_eta_hi), ". This fit has eta = ",
-        format(zc$eta), ". Here eta is the scale of the interaction prior ",
-        "times the rate of the Gamma prior on the precision diagonal."
-      )
-    }
-  } else if(zc$alpha < .zratio_surface_shape_lo) {
-    message(
-      "Hierarchical prior specification: the shape of the Gamma prior on the ",
-      "precision diagonal (", format(zc$alpha), ") is below ",
-      format(.zratio_surface_shape_lo), ", the smallest shape at which the ",
-      "approximation of the ratio of normalizing constants was compared with ",
-      "an MCMC reference. The fit uses a simpler approximation. At the ",
-      "shapes where both were compared with the reference, it was less ",
-      "accurate than the first for edges whose two variables have neighbours ",
-      "in common."
-    )
-  } else if(!is.na(size) && zratio_anchor_grids_empty(as.integer(size))) {
+  if(!is.na(size) && zratio_anchor_grids_empty(as.integer(size))) {
     message(
       "Hierarchical prior specification: with ", as.integer(size),
       " variables the ratio of normalizing constants is computed exactly, so ",
@@ -680,16 +574,10 @@ zratio_surface_fence_message = function(zc, size = NA_integer_) {
 # zratio_spec_list
 # ------------------------------------------------------------------------------
 # The `zratio` spec one fit hands the sampler: the cell's constants, its
-# (delta, eta, alpha, slab) identity, the trust-gauge sweep count, and the
-# routing R resolved. The C++ side reads it in exactly one place
+# (delta, eta, alpha, slab) identity, and the trust-gauge sweep count. The C++
+# side reads it in exactly one place
 # (zratio_engine_from_spec, src/models/ggm/zratio_engine.h), which the GGM
 # sampler, the mixed sampler, and the deployed-route test entry all share.
-#
-# `mediation_off` travels with the constants rather than being re-derived
-# downstream: R owns the deployment policy, the engine deploys what it is
-# handed. The one time that rule was broken -- the engine keeping its own copy
-# of the shape range -- R widened the range, C++ did not, and every non-unit
-# shape silently took the wrong branch.
 #
 # @param zc            Cell constants from zratio_cell_constants.
 # @param gauge_sweeps  In-chain trust-gauge assessment sweeps (0 = off).
@@ -701,16 +589,14 @@ zratio_spec_list = function(zc, gauge_sweeps) {
     addc = zc$addc, tg = zc$tg, ihat = zc$ihat, ghat = zc$ghat,
     wt = zc$wt, psi0 = zc$psi0,
     delta = zc$delta, eta = zc$eta, alpha = zc$alpha, slab = zc$slab,
-    gauge_sweeps = gauge_sweeps,
-    mediation_off = zratio_mediation_off(zc)
+    gauge_sweeps = gauge_sweeps
   )
 }
 
 # Build the absolute-moment surface for cell `zc`, sized on `size` variables.
-# On a successful build, attach it to the `zratio` spec. Otherwise keep the
-# route the spec already carries (isolated-edge past the validated shape range,
-# additive elsewhere) and message the reason when `verbose`. The same flag
-# governs the build's own announcement.
+# On a successful build, attach it to the `zratio` spec. Otherwise the engine
+# uses the additive path, and the reason is given in a message when `verbose`.
+# The same flag governs the build's own announcement.
 # Centralizes the size cap, cores policy, and fence message the GGM, mixed, and
 # prior sampler paths share. Returns the (possibly surface-carrying) `zratio`
 # list.

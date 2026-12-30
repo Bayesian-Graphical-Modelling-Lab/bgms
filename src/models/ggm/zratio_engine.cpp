@@ -764,29 +764,9 @@ bool ZRatioEngine::surface_moments(const arma::imat& G, int i, int j,
 }
 
 double ZRatioEngine::log_zratio(const arma::imat& G, int i, int j) {
-    // Isolated-edge routing: past the top of the surface's validated shape
-    // range the mediating correction is switched off and every edge gets
-    // log(psi0), the exact ratio for an edge with no mediating structure. The
-    // dropped mediation is what such a route costs, and at those shapes it is
-    // bounded by 2.84e-04 nats (see set_mediation_off). The block is not
-    // extracted at all, so this branch also skips the neighbourhood scan.
-    if (mediation_off_) {
-        n_isolated_++;
-        return MY_LOG(psi0_);
-    }
     // When an absolute-moment surface is attached, decompose the block and sum
     // the per-component moments. Otherwise fall through to the additive-counts
-    // saddle.
-    //
-    // The deployment policy -- which (shape, slab, eta) cells get a surface --
-    // lives in R (zratio_build_surfaces, which returns NULL outside the
-    // validated shape range). This gate must NOT re-derive it. It used to:
-    // it carried its own `alpha_ == 1` test from the original alpha = 1-only
-    // migration, so when R widened the validated range to [0.5, 2] the two
-    // layers disagreed silently -- R built and attached a surface, this line
-    // ignored it, and every non-unit-shape fit was served the additive kernel
-    // while the docs claimed otherwise. A policy enforced in two places is not
-    // defence in depth, it is two clocks. Trust the attachment.
+    // saddle. R decides whether a surface is built (zratio_build_surfaces).
     const bool surface_active = has_surface_;
     // Neither branch needs the block adjacency matrix: the surface deploy reads
     // adjacency from G through the extract scratch (surface_logr_), the additive
@@ -819,8 +799,8 @@ double ZRatioEngine::log_zratio(const arma::imat& G, int i, int j) {
     // them (certification/zratio_additive_collapse_map.R).
     //
     // Counted here rather than inside saddle_ratio for two reasons: this is the
-    // only branch the additive kernel serves, so the surface and isolated-edge
-    // routes cannot contaminate the tally; and s1 is computed on every call
+    // only branch the additive kernel serves, so the surface route cannot
+    // contaminate the tally; and s1 is computed on every call
     // whereas saddle_ratio is skipped on a count-key cache hit, so a tally taken
     // at the saddle would miss every repeat of a collapsing block.
     //

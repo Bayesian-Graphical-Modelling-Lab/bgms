@@ -280,7 +280,7 @@ Rcpp::List sample_ggm(
     // The constants are resolved at R spec-build (zratio_constants); each
     // chain clone deep-copies the engine with its cache.
     // The spec carries the whole deployment policy R resolved (constants,
-    // absolute-moment surfaces, isolated-edge routing, gauge sweeps).
+    // absolute-moment surfaces, gauge sweeps).
     // zratio_engine_from_spec is the one place that reads it, shared with the
     // mixed sampler and test_zratio_spec_eval() so the routes cannot diverge.
     // The rng pointer is rebound per chain clone by GGMModel.

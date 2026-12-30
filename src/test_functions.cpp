@@ -981,11 +981,9 @@ Rcpp::List test_zratio_spec_eval(
     return Rcpp::List::create(
         Rcpp::_["log_zratio"] = out,
         Rcpp::_["has_surface"] = engine->has_surface(),
-        Rcpp::_["mediation_off"] = engine->mediation_off(),
         Rcpp::_["gauge_sweeps"] = zratio_gauge_sweeps_from_spec(zratio_spec),
         Rcpp::_["n_pred"] = static_cast<double>(engine->n_pred()),
         Rcpp::_["n_add"] = static_cast<double>(engine->n_add()),
-        Rcpp::_["n_isolated"] = static_cast<double>(engine->n_isolated()),
         Rcpp::_["n_collapsed"] = static_cast<double>(engine->n_collapsed()),
         Rcpp::_["max_collapse_size"] =
             static_cast<double>(engine->max_collapse_size()),

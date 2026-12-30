@@ -268,14 +268,6 @@ The `per_chain` data frame in `fit$prior_normalizing_ratio_accuracy` has the fol
 - **n_qualified**, **n_compared**, **n_skipped**: The number of moves that qualified, that were compared, and that were skipped because the limit per sweep was reached. With a small `n_compared` both statistics rest on few comparisons. For a dense graph on many variables a few tens of moves are compared out of tens of thousands that qualify, so the result is a sample. An error with the same sign for every edge shows up in such a sample. An error on a few specific edges may not.
 - **other_variables_min**, **other_variables_max**: The smallest and largest number of other variables in a compared move.
 
-## Shapes above 10
-
-The approximation accounts for the other variables that connect the two variables of an edge. How much they matter depends on the prior on the precision diagonal. In the cases that were computed, at the shapes 10, 12, 15 and 20, they mattered little. The approximation was not compared with a reference above shape 10.
-
-Above shape 10 **bgms** uses for every edge the ratio of an edge whose two variables have no other edges, so the effect of the other edges on the ratio is left out. A fit that does this prints a note and records the number of such decisions as `n_isolated` in its per-chain counters.
-
-The effect of the other edges was computed by MCMC for complete graphs with a standardized rate `eta` of 1 and of 2, and it was larger at 2. For a fit with `eta` above 2 the note adds that the effect was not computed for such an `eta`. The extra sweeps after sampling still run and measure the error in the fit itself.
-
 ## What to do when a chain is flagged
 
 A `decisions_changed_flag` means that single edge decisions would change, and an `inclusion_probability_change_flag` means that the inclusion probabilities are shifted in one direction. In both cases the graph of that chain should be read with caution. The choice is to accept the approximation or to refit with `precision_graph_prior = "joint"`, and two steps come before it.

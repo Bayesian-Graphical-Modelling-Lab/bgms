@@ -420,18 +420,8 @@ zratio_bridge_channel = function(delta, sigma, beta, slab = "normal",
 zratio_cell_constants = function(delta, pairwise_scale, scale_rate,
                                  scale_eta = NA_real_, scale_shape = 1,
                                  slab = "normal") {
-  eta = zratio_eta(pairwise_scale, scale_rate, scale_eta)
+  eta = if(is.finite(scale_eta)) scale_eta else pairwise_scale * scale_rate
   zratio_constants(delta, eta, alpha = scale_shape, slab = slab)
-}
-
-# The standardized diagonal rate a fit's prior block resolves to: the
-# user-specified rate when the scale prior carries one, else
-# pairwise_scale * scale_rate (the same number up to rounding). Its own function
-# because the constants builder and the post-fit routing notice must agree on
-# which cell a fit is in, and a rule copied into two places is a rule that
-# drifts.
-zratio_eta = function(pairwise_scale, scale_rate, scale_eta = NA_real_) {
-  if(is.finite(scale_eta)) scale_eta else pairwise_scale * scale_rate
 }
 
 # Diagonal-shape range over which the fixed quadrature grids are scored. The
@@ -442,10 +432,6 @@ zratio_eta = function(pairwise_scale, scale_rate, scale_eta = NA_real_) {
 # against a 1e-06 tolerance (certification/zratio_stageA_highshape.R, run at
 # the shipped nleg = 128). Nothing is measured past 20, so the warning stays
 # there.
-#
-# The two deployed routes are covered between them: inside the surface's shape
-# range the whole correction is scored end to end against block-Gibbs gold, and
-# past it only psi0 is read, which is one of the certified channels.
 .zratio_constants_shape_lo = 0.5
 .zratio_constants_shape_hi = 20
 

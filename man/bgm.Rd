@@ -210,11 +210,7 @@ is divided by its normalizing constant \eqn{Z(\Gamma)}, so the graph
 marginal is exactly the edge prior \eqn{\pi(\Gamma)}. A move that
 adds or removes an edge needs the ratio of the normalizing constants
 of the two graphs. This ratio is approximated, and the approximation
-is built once at the start of the fit. It is available for
-\code{gamma_prior()} shapes from 0.5 to 10 on the precision diagonal.
-For a shape outside this range the fit uses a less accurate
-calculation and, when \code{verbose = TRUE}, prints a message that
-says which one.
+is built once at the start of the fit.
 After sampling, each chain runs a few extra sweeps of edge moves. For
 moves in these sweeps, the acceptance probability computed with the
 approximation is compared with the one computed with a Monte Carlo
