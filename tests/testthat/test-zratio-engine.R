@@ -7,7 +7,7 @@ skip_heavy_guard_on_cran() # CI-only on CRAN's clock; see helper-tiers.R
 fixture_path = testthat::test_path("fixtures", "zratio_reference.rds")
 
 test_that("engine reproduces the reference log Z-ratios (all cells/variants)", {
-  skip_if_not(file.exists(fixture_path), "fixtures/zratio_reference.rds not in this build (the tarball excludes tests/testthat/fixtures/); see certification/regenerate_zratio_reference.R")
+  skip_if_not(file.exists(fixture_path), "fixtures/zratio_reference.rds not in this build (the tarball excludes tests/testthat/fixtures/)")
   fx = readRDS(fixture_path)
   for(cell in fx) {
     addc13 = c(cell$addc6, cell$fc_coef, 1)
@@ -77,7 +77,7 @@ test_that("Gauss quadrature nodes integrate known moments exactly", {
 })
 
 test_that("engine invariants: state-invariance, isolated edge, precompute", {
-  skip_if_not(file.exists(fixture_path), "fixtures/zratio_reference.rds not in this build (the tarball excludes tests/testthat/fixtures/); see certification/regenerate_zratio_reference.R")
+  skip_if_not(file.exists(fixture_path), "fixtures/zratio_reference.rds not in this build (the tarball excludes tests/testthat/fixtures/)")
   cell = readRDS(fixture_path)[[2]]
   g = cell$graphs$er3
   edges = cbind(1L, 2L)
