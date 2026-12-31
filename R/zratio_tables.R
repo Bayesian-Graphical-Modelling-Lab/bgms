@@ -421,9 +421,10 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
     wt = 0.25 * tg
     ihat = (1 + (tg / (2 * eta))^2)^(-nu - 0.5)
   } else {
-    # Cosine transform of I_spike on a fixed grid. The grid does not follow
-    # the prior: the table can be inaccurate, and at large shapes it is not
-    # finite.
+    # Cosine transform of I_spike on a fixed grid that does not follow the
+    # prior. The table can be inaccurate, and at large shapes it is not finite.
+    # A fit reads it only at shapes up to .zratio_surface_shape_hi
+    # (zratio_mediation_off).
     cg = seq(0, 40, length.out = 8001)
     wc = rep(cg[2], length(cg))
     wc[c(1, length(cg))] = cg[2] / 2
