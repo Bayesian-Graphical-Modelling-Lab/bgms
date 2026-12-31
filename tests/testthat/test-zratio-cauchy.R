@@ -22,7 +22,7 @@ skip_unless_slow = function() {
   )
 }
 
-test_that("Cauchy node channel matches direct Monte Carlo", {
+test_that("Cauchy constants for one shared neighbour match direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
@@ -45,7 +45,7 @@ test_that("Cauchy node channel matches direct Monte Carlo", {
   }
 })
 
-test_that("Cauchy bridge channel matches direct Monte Carlo", {
+test_that("Cauchy constants for a bridge match direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)

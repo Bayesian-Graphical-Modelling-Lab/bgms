@@ -9,12 +9,12 @@
 #           constants
 # The results are stored under a label in
 # certification/zratio_constants_fixed_graphs.rds, so that runs with builds of
-# two commits sit side by side. The stored labels are "develop", a build of
-# commit 0df30d6e, and "branch", a build with the numerical integration of
-# R/zratio_tables.R.
+# two commits sit side by side. The stored labels are the commits of the two
+# builds: "0df30d6e", with the constants on fixed grids, and "9aad4242" of pull
+# request #243, with the numerical integration of R/zratio_tables.R.
 #
 # Usage, from the repo root:
-#   Rscript certification/zratio_constants_fixed_graphs.R --label=branch \
+#   Rscript certification/zratio_constants_fixed_graphs.R --label=<commit> \
 #     [--lib=<library with the build>]
 #
 # Reference. In the standardized frame Z(G) = E[det(K)^delta 1(K positive

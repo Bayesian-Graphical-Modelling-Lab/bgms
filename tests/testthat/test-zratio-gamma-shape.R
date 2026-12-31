@@ -109,7 +109,7 @@ test_that("psi0 at a small shape matches adaptive integration", {
   )
 })
 
-test_that("node channel at alpha != 1 matches direct Monte Carlo", {
+test_that("constants for one shared neighbour at alpha != 1 match direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
@@ -129,7 +129,7 @@ test_that("node channel at alpha != 1 matches direct Monte Carlo", {
   }
 })
 
-test_that("bridge channel at alpha != 1 matches direct Monte Carlo", {
+test_that("constants for a bridge at alpha != 1 match direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
@@ -156,7 +156,7 @@ test_that("bridge channel at alpha != 1 matches direct Monte Carlo", {
   expect_lt(abs(cb2 / cb_quad[2] - 1), 0.04)
 })
 
-test_that("clique-2 moments at alpha != 1 match an importance-sampled reference", {
+test_that("constants for two connected shared neighbours at alpha != 1 match an importance-sampled reference", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
@@ -166,8 +166,7 @@ test_that("clique-2 moments at alpha != 1 match an importance-sampled reference"
   alpha = 2
   e2 = bgms:::zratio_block_constants(delta, beta, alpha, "normal")[3:4]
   # Importance sampling from the untilted prior: k11, k22 ~ Gamma(alpha,
-  # beta), k12 ~ N(0, sigma^2), tilt weight d^delta on the PD region, then
-  # the same F-measure moments as the sweep.
+  # beta), k12 ~ N(0, sigma^2), tilt weight d^delta on the PD region.
   set.seed(808)
   n = 2e6
   k11 = rgamma(n, alpha, beta)
