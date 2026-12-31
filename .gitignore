@@ -25,12 +25,12 @@ docs/*
 dev/*
 /paper/
 
+# Scripts and stored results of long accuracy checks, kept local.
+certification/
+
 # Tracked, but excluded from the tarball by .Rbuildignore (see the entries
 # there). These are durable package assets, not development scratch, so they
 # live at the top level rather than under dev/:
-#   certification/  block-Gibbs gold references + route certificates. They
-#                   anchor the Z-ratio surface accuracy claims and cost hours
-#                   of compute to regenerate.
 #   data-raw/       generators for the material vignettes, which ship as .rds.
 #                   A baked vignette number without its generator is a number
 #                   with no provenance.

@@ -1,6 +1,6 @@
-// Functions exported to R for the tests in tests/testthat and the scripts in
-// certification/. The package's R code does not call them. Each calls one part
-// of the C++ code without running a fit.
+// Functions exported to R for the tests in tests/testthat and for check
+// scripts outside the package. The package's R code does not call them. Each
+// calls one part of the C++ code without running a fit.
 
 #include <RcppArmadillo.h>
 
