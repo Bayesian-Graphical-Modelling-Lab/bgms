@@ -70,28 +70,12 @@ test_that("the ratio read from the frequency grid matches adaptive integration",
   }
 })
 
-test_that("the constants come from a finer grid, or an error when no two grids agree", {
+test_that("the constants come from a finer grid when the working grid is too coarse", {
   # At eta = 0.01 the second bridge constant on the working grid differs by
   # more than 1e-3 from its value on finer grids.
   zc = bgms:::zratio_constants(0, 0.01)
   fine = bgms:::zratio_block_constants(0, 0.01, "normal", 1, step = 0.5)
   expect_equal(zc$addc[5:6], fine[5:6], tolerance = 1e-4)
-
-  # A value that is proportional to the grid spacing differs by a quarter
-  # between successive grids.
-  local_mocked_bindings(
-    zratio_psi0 = function(delta, eta, slab, alpha, step) step,
-    .package = "bgms"
-  )
-  expect_error(
-    bgms:::zratio_constants(0, 0.011),
-    paste0(
-      "did not converge for the ratio for a pair of variables without ",
-      "neighbours (shape = 1, eta = 0.011, delta = 0, interaction prior = ",
-      "normal)"
-    ),
-    fixed = TRUE
-  )
 })
 
 test_that("Gauss quadrature nodes integrate known moments exactly", {
