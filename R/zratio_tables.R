@@ -5,11 +5,12 @@
 #     neighbours and for a bridge (an edge between a neighbour of one variable
 #     and a neighbour of the other),
 #   - ihat and ghat, two transform tables on a frequency grid.
-# Everything is in the standardized frame: interaction prior with scale 1,
-# Gamma prior on the precision diagonal with shape alpha and rate eta, and
-# determinant power delta. The ratio depends on the prior only through delta,
-# eta, alpha and the family of the interaction prior, with
-# eta = pairwise_scale * scale_rate. nu = alpha + delta throughout.
+# The calculations are for an interaction prior with scale 1, a Gamma prior on
+# the precision diagonal with shape alpha and rate eta, and determinant power
+# delta. A prior with interaction scale s and Gamma rate r gives the same
+# ratio as this one with eta = s * r. The ratio depends on the prior only
+# through delta, eta, alpha and the family of the interaction prior.
+# nu = alpha + delta throughout.
 #
 # Apart from the transform table at shapes other than 1, the integrals are
 # trapezoid sums on a log scale (log y for a diagonal element, log omega for
