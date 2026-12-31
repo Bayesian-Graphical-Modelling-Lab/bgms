@@ -134,9 +134,7 @@ released from this line yet.
   interaction prior, and under either interaction prior when the product of
   its scale and the rate of the Gamma prior on the precision diagonal is
   small. `bgm()` and `sample_ggm_prior()` give different draws for a fixed
-  seed. For a shape of the Gamma prior on the precision diagonal up to 10,
-  other than 1, one table of the approximation is still computed on a fixed
-  grid, and it can be inaccurate.
+  seed.
 
 * Under `precision_graph_prior = "hierarchical"`, the numerical integration
   for these constants is repeated on finer grids until two successive grids
