@@ -177,23 +177,28 @@ zratio_coupling_grid = function(b, delta, slab, step, reach) {
 
 # psi0, the ratio for a pair of variables without neighbours:
 #   psi0 = 1 / int f(k) h(k) dk,  h(k) = E[(1 - k^2 / (Y1 Y2))_+^delta],
-# with Y1 and Y2 independent Gamma(nu, eta). W = sqrt(Y1 Y2) has a density
-# proportional to w^(2 nu - 1) K_0(2 eta w), so psi0 = 1 / E[g(W)] with g(w)
-# the integral of f(k) (1 - k^2 / w^2)^delta over (-w, w). `step` is 1 for the
-# working rule; a larger value widens every spacing and shortens every range.
+# with Y1 and Y2 independent Gamma(nu, eta). W = sqrt(Y1 Y2) has the density
+# w^(2 nu - 1) K_0(2 eta w) divided by Gamma(nu)^2 / (4 eta^(2 nu)), so
+# psi0 = 1 / E[g(W)] with g(w) the integral of f(k) (1 - k^2 / w^2)^delta over
+# (-w, w). `step` is 1 for the working rule; a larger value widens every
+# spacing and shortens every range.
 zratio_psi0 = function(delta, eta, slab, alpha, step = 1) {
   nu = alpha + delta
   reach = 30 / step
+  by = step * min(0.4, 0.84 / sqrt(2 * nu))
   s = seq(
     log(min(1, nu / eta)) - sqrt(reach / nu) - reach / (2 * nu + 1),
     log((2 * nu + sqrt(4 * reach * nu) + 2 * reach) / (2 * eta)),
-    by = step * min(0.4, 0.84 / sqrt(2 * nu))
+    by = by
   )
   w = exp(s)
   lw = 2 * nu * s + log(besselK(2 * eta * w, 0, expon.scaled = TRUE)) -
     2 * eta * w
   g = rowSums(zratio_coupling_grid(w, delta, slab, step, reach)$weight)
-  1 / stats::weighted.mean(g, exp(lw - max(lw)))
+  exp(
+    2 * lgamma(nu) - log(4) - 2 * nu * log(eta) - max(lw) -
+      log(by * sum(exp(lw - max(lw)) * g))
+  )
 }
 
 # Constants for the blocks of one and two neighbours of a pair (i, j): one
@@ -373,26 +378,39 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
   nu = alpha + delta
   not_converged = function(what) {
     stop(
-      "Hierarchical prior specification: the numerical integration for ", what,
-      " in the approximation of the ratio of normalizing constants did not ",
-      "converge for this prior (delta = ", format(delta), ", eta = ",
-      format(eta), ", shape = ", format(alpha), ").",
+      "Numerical integration of the graph prior normalizing constants did ",
+      "not converge for ", what, " (shape = ", format(alpha), ", eta = ",
+      format(eta), ", delta = ", format(delta), ", interaction prior = ",
+      slab, "). The hierarchical prior specification cannot be evaluated ",
+      "reliably with these settings.",
       call. = FALSE
     )
   }
-  rules = function(step) {
-    c(
-      zratio_psi0(delta, eta, slab, alpha, step),
-      zratio_block_constants(delta, eta, slab, alpha, step)
-    )
+  # Evaluates a rule on grids that each have every spacing 1.25 times narrower
+  # and every range 1.25 times longer than the one before, and returns the
+  # first value that differs by less than 1e-3, relative, from the value on
+  # the grid before it. The difference covers the spacing and the ends of the
+  # ranges. A relative error of 1e-3 in the ratio moves the log odds of an
+  # edge by 1e-3.
+  refine = function(rule, what) {
+    coarse = rule(1.25)
+    for(step in 1.25^-(0:3)) {
+      value = rule(step)
+      if(isTRUE(all(abs(coarse / value - 1) < 1e-3))) {
+        return(value)
+      }
+      coarse = value
+    }
+    not_converged(what)
   }
-  value = rules(1)
-  # The same rules with every spacing 1.25 times wider and every range 1.25
-  # times shorter.
-  if(!isTRUE(all(abs(rules(1.25) / value - 1) < 0.01))) {
-    not_converged("the constants")
-  }
-  psi0 = value[1]
+  psi0 = refine(
+    function(step) zratio_psi0(delta, eta, slab, alpha, step),
+    "the ratio for a pair of variables without neighbours"
+  )
+  block = refine(
+    function(step) zratio_block_constants(delta, eta, slab, alpha, step),
+    "the constants for the neighbours of a pair of variables"
+  )
   if(abs(alpha - 1) < 1e-12) {
     # h has the transform (1 + t^2 / (4 eta^2))^-(nu + 1/2), up to a constant
     # that cancels.
@@ -403,7 +421,9 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
     wt = 0.25 * tg
     ihat = (1 + (tg / (2 * eta))^2)^(-nu - 0.5)
   } else {
-    # Cosine transform of I_spike on a fixed grid.
+    # Cosine transform of I_spike on a fixed grid. The grid does not follow
+    # the prior: the table can be inaccurate, and at large shapes it is not
+    # finite.
     cg = seq(0, 40, length.out = 8001)
     wc = rep(cg[2], length(cg))
     wc[c(1, length(cg))] = cg[2] / 2
@@ -429,14 +449,14 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
   # On the frequency grid psi0 is the ratio of the two plain sums.
   if(abs(alpha - 1) < 1e-12 &&
     !isTRUE(abs(sum(wt * ihat) / sum(wt * ghat) / psi0 - 1) < 1e-4)) {
-    not_converged("the frequency grid")
+    not_converged("the tables on the frequency grid")
   }
   out = list(
     delta = delta,
     eta = eta,
     alpha = alpha,
     slab = slab,
-    addc = value[2:7] - c(0, 0, 2 * value[2:3], 0, 0),
+    addc = block - c(0, 0, 2 * block[1:2], 0, 0),
     tg = tg,
     ihat = ihat,
     ghat = ghat,

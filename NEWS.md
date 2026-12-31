@@ -134,12 +134,15 @@ released from this line yet.
   interaction prior, and under either interaction prior when the product of
   its scale and the rate of the Gamma prior on the precision diagonal is
   small. `bgm()` and `sample_ggm_prior()` give different draws for a fixed
-  seed.
+  seed. At a shape of the Gamma prior on the precision diagonal other than 1,
+  one table of the approximation is still computed on a fixed grid. That
+  table can be inaccurate, and it is not finite at large shapes.
 
-* Under `precision_graph_prior = "hierarchical"`, a fit stops with an error
-  when the numerical integration for these constants does not converge. The
-  warning for a shape of the Gamma prior on the precision diagonal below 0.5
-  or above 20 is no longer given.
+* Under `precision_graph_prior = "hierarchical"`, the numerical integration
+  for these constants is repeated on finer grids until two successive grids
+  agree, and a fit stops with an error when they do not. The warning for a
+  shape of the Gamma prior on the precision diagonal below 0.5 or above 20 is
+  no longer given.
 
 * Deployed correction-table slopes for the hierarchical and SBM graph priors
   are computed after aggregating tied grid points: isotonic regression

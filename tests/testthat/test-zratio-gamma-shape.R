@@ -98,6 +98,22 @@ test_that("isolated-edge ratio psi0 at alpha != 1 matches direct Monte Carlo", {
   }
 })
 
+test_that("psi0 at a small shape matches adaptive integration", {
+  # At delta = 0 under the normal interaction prior 1 / psi0 = E[2 pnorm(W) - 1],
+  # where W has the density 4 eta^(2 nu) w^(2 nu - 1) K_0(2 eta w) / Gamma(nu)^2.
+  # Here eta = 1 and the integral is over s = log(w).
+  nu = 0.05
+  mean_g = integrate(function(s) {
+    w = exp(s)
+    exp(log(4) - 2 * lgamma(nu) + 2 * nu * s) * besselK(2 * w, 0) *
+      (2 * pnorm(w) - 1)
+  }, -60, 4, rel.tol = 1e-10)$value
+  expect_equal(
+    bgms:::zratio_constants(0, 1, alpha = nu)$psi0, 1 / mean_g,
+    tolerance = 1e-6
+  )
+})
+
 test_that("node channel at alpha != 1 matches direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()

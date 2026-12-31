@@ -7,7 +7,7 @@ skip_heavy_guard_on_cran() # CI-only on CRAN's clock; see helper-tiers.R
 fixture_path = testthat::test_path("fixtures", "zratio_reference.rds")
 
 test_that("engine reproduces the reference log Z-ratios (all cells/variants)", {
-  skip_if_not(file.exists(fixture_path), "fixtures/zratio_reference.rds not in this build (the tarball excludes tests/testthat/fixtures/) - regenerate with certification/regenerate_zratio_reference.R")
+  skip_if_not(file.exists(fixture_path), "fixtures/zratio_reference.rds not in this build (the tarball excludes tests/testthat/fixtures/); see certification/regenerate_zratio_reference.R")
   fx = readRDS(fixture_path)
   for(cell in fx) {
     addc13 = c(cell$addc6, cell$fc_coef, 1)
@@ -70,6 +70,14 @@ test_that("the ratio read from the frequency grid matches adaptive integration",
   }
 })
 
+test_that("the constants come from a finer grid when the working grid is too coarse", {
+  # At eta = 0.01 the second bridge constant on the working grid differs by
+  # more than 1e-3 from its value on finer grids.
+  zc = bgms:::zratio_constants(0, 0.01)
+  fine = bgms:::zratio_block_constants(0, 0.01, "normal", 1, step = 0.5)
+  expect_equal(zc$addc[5:6], fine[5:6], tolerance = 1e-4)
+})
+
 test_that("Gauss quadrature nodes integrate known moments exactly", {
   gl = bgms:::zratio_gauss_quad(24, "laguerre")
   expect_equal(sum(gl$weights), 1, tolerance = 1e-12) # int e^-x
@@ -93,7 +101,7 @@ test_that("I_spike matches its delta = 0 Bessel identity", {
 })
 
 test_that("engine invariants: state-invariance, isolated edge, precompute", {
-  skip_if_not(file.exists(fixture_path), "fixtures/zratio_reference.rds not in this build (the tarball excludes tests/testthat/fixtures/) - regenerate with certification/regenerate_zratio_reference.R")
+  skip_if_not(file.exists(fixture_path), "fixtures/zratio_reference.rds not in this build (the tarball excludes tests/testthat/fixtures/); see certification/regenerate_zratio_reference.R")
   cell = readRDS(fixture_path)[[2]]
   g = cell$graphs$er3
   edges = cbind(1L, 2L)
