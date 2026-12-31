@@ -29,7 +29,7 @@ test_that("Cauchy node channel matches direct Monte Carlo", {
   sigma = 1
   for(beta in c(1, 0.25)) {
     t2 = 2 * beta * sigma^2
-    w_quad = bgms:::zratio_block_constants(delta, beta, "cauchy", 1)[1:2]
+    w_quad = bgms:::zratio_block_constants(delta, beta, 1, "cauchy")[1:2]
     set.seed(101)
     n = 1e6
     x = rgamma(n, delta + 2, rate = beta)
@@ -52,7 +52,7 @@ test_that("Cauchy bridge channel matches direct Monte Carlo", {
   sigma = 1
   beta = 1
   t2 = 2 * beta * sigma^2
-  cb_quad = bgms:::zratio_block_constants(delta, beta, "cauchy", 1)[5:6]
+  cb_quad = bgms:::zratio_block_constants(delta, beta, 1, "cauchy")[5:6]
   set.seed(202)
   n = 2e6
   kaa = rexp(n, beta)
@@ -79,7 +79,7 @@ test_that("Cauchy isolated-edge ratio psi0 matches direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
-  psi0 = bgms:::zratio_psi0(delta, 1, "cauchy", 1)
+  psi0 = bgms:::zratio_psi0(delta, 1, 1, "cauchy")
   set.seed(303)
   n = 2e6
   x1 = rexp(n, 1)

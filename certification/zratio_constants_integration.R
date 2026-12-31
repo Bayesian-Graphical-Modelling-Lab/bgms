@@ -75,7 +75,7 @@ cells = expand.grid(
 )
 cells$psi0 = cells$reference = NA_real_
 for(r in seq_len(nrow(cells))) {
-  cells$psi0[r] = with(cells[r, ], bgms:::zratio_psi0(delta, eta, slab, alpha))
+  cells$psi0[r] = with(cells[r, ], bgms:::zratio_psi0(delta, eta, alpha, slab))
   cells$reference[r] = with(cells[r, ], psi0_reference(delta, eta, slab, alpha))
 }
 cells$relative_difference = cells$psi0 / cells$reference - 1
@@ -163,7 +163,7 @@ constant = c(
 out$block = do.call(rbind, parallel::mclapply(seq_len(nrow(cells)), function(r) {
   set.seed(20261231 + r)
   ref = with(cells[r, ], block_reference(delta, eta, slab, alpha))
-  value = with(cells[r, ], bgms:::zratio_block_constants(delta, eta, slab, alpha))
+  value = with(cells[r, ], bgms:::zratio_block_constants(delta, eta, alpha, slab))
   data.frame(
     cells[r, c("alpha", "eta", "delta", "slab")],
     constant = constant,
@@ -289,8 +289,8 @@ cat(
 )
 
 # --- grid --------------------------------------------------------------------
-# step 1 is the working grid; a step s has every spacing s times as wide and
-# every range s times as short. A fit evaluates steps 1.25 and 1 and accepts
+# A step s has every spacing s times as wide as step 1, and a step below 1
+# has longer ranges. A fit evaluates steps 1.25 and 1 and accepts
 # the second when the two differ by less than 1e-3, relative. `seconds` is the
 # time of those two evaluations. The settings in the last two blocks have a
 # fixed prior mean of the diagonal (1 and 4) and extreme values.
@@ -324,8 +324,8 @@ result = parallel::mclapply(seq_len(nrow(cells)), function(r) {
   value = vapply(steps, function(step) {
     elapsed = system.time({
       v = c(
-        bgms:::zratio_psi0(delta, eta, slab, alpha, step),
-        bgms:::zratio_block_constants(delta, eta, slab, alpha, step)
+        bgms:::zratio_psi0(delta, eta, alpha, slab, step),
+        bgms:::zratio_block_constants(delta, eta, alpha, slab, step)
       )
     })[[3]]
     if(step >= 1) seconds <<- seconds + elapsed
@@ -343,7 +343,7 @@ out$grid = cbind(cells, do.call(rbind, result))
 with(out$grid, cat(
   "grid:", nrow(cells), "settings;", sum(finite != 1), "not finite;",
   sum(psi0_change_first >= 1e-3 | block_change_first >= 1e-3),
-  "need a finer grid than the working one;",
+  "need a finer grid than step 1;",
   sum(psi0_change_second >= 1e-3 | block_change_second >= 1e-3),
   "need more than one refinement\n",
   "  largest change from step 1 to 0.8: psi0",

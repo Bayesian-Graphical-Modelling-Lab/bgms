@@ -131,6 +131,10 @@ zratio_leg_mixture = function(a, b, slab) {
   )
 }
 
+# The grids of the trapezoid sums are cut off where the integrand is about
+# exp(-.log_tail_cutoff) times its largest value, at step 1.
+.log_tail_cutoff = 30
+
 # Grid for an integral over the coupling k between two variables with diagonal
 # elements whose product is b^2, for a vector b. The integrand is
 # f(k) (1 - k^2 / b^2)^delta times an even function of k, with f the
@@ -139,12 +143,13 @@ zratio_leg_mixture = function(a, b, slab) {
 # which resolves f near k = 0 and the edge of the interval at b. Returns the
 # nodes (k >= 0), 1 - k^2 / b^2 at the nodes, and the weights, which hold f,
 # (1 - k^2 / b^2)^delta and the factor 2 for the two signs of k.
-zratio_coupling_grid = function(b, delta, slab, step, reach) {
-  v = seq(0, asinh(max(b, 1) * (reach / 2 + 1)), by = 0.25 * step)
-  wv = 0.25 * step * cosh(v)
+zratio_coupling_grid = function(b, delta, slab, step, log_cutoff) {
+  spacing = 0.25 * step
+  v = seq(0, asinh(max(b, 1) * (log_cutoff / 2 + 1)), by = spacing)
+  wv = spacing * cosh(v)
   wv[1] = wv[1] / 2
   cc = pmin(1, 1 / b)
-  u = pmin(outer(cc, sinh(v)), reach / 2 + 1)
+  u = pmin(outer(cc, sinh(v)), log_cutoff / 2 + 1)
   k = b * tanh(u)
   rest = cosh(u)^-2
   fk = if(slab == "cauchy") dcauchy(k) else dnorm(k)
@@ -160,21 +165,21 @@ zratio_coupling_grid = function(b, delta, slab, step, reach) {
 # with Y1 and Y2 independent Gamma(nu, eta). W = sqrt(Y1 Y2) has the density
 # w^(2 nu - 1) K_0(2 eta w) divided by Gamma(nu)^2 / (4 eta^(2 nu)), so
 # psi0 = 1 / E[g(W)] with g(w) the integral of f(k) (1 - k^2 / w^2)^delta over
-# (-w, w). `step` is 1 for the working rule; a larger value widens every
-# spacing and shortens every range.
-zratio_psi0 = function(delta, eta, slab, alpha, step = 1) {
+# (-w, w). A `step` above 1 widens every spacing and shortens every range, and
+# a `step` below 1 does the opposite.
+zratio_psi0 = function(delta, eta, alpha, slab, step = 1) {
   nu = alpha + delta
-  reach = 30 / step
+  log_cutoff = .log_tail_cutoff / step
   by = step * min(0.4, 0.84 / sqrt(2 * nu))
   s = seq(
-    log(min(1, nu / eta)) - sqrt(reach / nu) - reach / (2 * nu + 1),
-    log((2 * nu + sqrt(4 * reach * nu) + 2 * reach) / (2 * eta)),
+    log(min(1, nu / eta)) - sqrt(log_cutoff / nu) - log_cutoff / (2 * nu + 1),
+    log((2 * nu + sqrt(4 * log_cutoff * nu) + 2 * log_cutoff) / (2 * eta)),
     by = by
   )
   w = exp(s)
   lw = 2 * nu * s + log(besselK(2 * eta * w, 0, expon.scaled = TRUE)) -
     2 * eta * w
-  g = rowSums(zratio_coupling_grid(w, delta, slab, step, reach)$weight)
+  g = rowSums(zratio_coupling_grid(w, delta, slab, step, log_cutoff)$weight)
   exp(
     2 * lgamma(nu) - log(4) - 2 * nu * log(eta) - max(lw) -
       log(by * sum(exp(lw - max(lw)) * g))
@@ -203,21 +208,23 @@ zratio_psi0 = function(delta, eta, slab, alpha, step = 1) {
 # integrated in closed form and the one on the first neighbour on a grid.
 # Returns c(w1, w2, e1, e2, b1, b2), the two constants of each block.
 # `step` is as in zratio_psi0.
-zratio_block_constants = function(delta, eta, slab, alpha, step = 1) {
+zratio_block_constants = function(delta, eta, alpha, slab, step = 1) {
   nu = alpha + delta
   t2 = 2 * eta
-  reach = 30 / step
+  log_cutoff = .log_tail_cutoff / step
   # Diagonal element: weight y^(nu - 1) e^(-eta y) dy on a grid in log y.
   s = seq(
-    log(min(t2, nu / eta)) - sqrt(2 * reach / nu) - reach / (nu + 1),
-    log((nu + sqrt(2 * reach * nu) + 2 * reach) / eta),
+    log(min(t2, nu / eta)) - sqrt(2 * log_cutoff / nu) - log_cutoff / (nu + 1),
+    log((nu + sqrt(2 * log_cutoff * nu) + 2 * log_cutoff) / eta),
     by = step * min(0.5, 0.84 / sqrt(nu))
   )
   y = exp(s)
   lw = nu * s - eta * y
   # The integrands hold inverse powers of y + t2 up to the fifth, which move
-  # weight towards small y. Nodes without weight under either are dropped.
-  keep = lw + pmax(0, 5 * log((nu / eta + t2) / (y + t2))) > max(lw) - reach
+  # weight towards small y. A node is kept when its prior weight, with or
+  # without the fifth power relative to its value at the prior mean nu / eta,
+  # is within exp(-log_cutoff) of the largest prior weight.
+  keep = lw + pmax(0, 5 * log((nu / eta + t2) / (y + t2))) > max(lw) - log_cutoff
   y = y[keep]
   wy = exp(lw[keep] - max(lw))
   ny = length(y)
@@ -229,7 +236,7 @@ zratio_block_constants = function(delta, eta, slab, alpha, step = 1) {
   # Scale of the leg on the first neighbour, for the connected pair.
   if(slab == "cauchy") {
     so = seq(
-      -log(2 * (reach + 10)), log(max(1, max(y) / t2)) + reach,
+      -log(2 * (log_cutoff + 10)), log(max(1, max(y) / t2)) + log_cutoff,
       by = 0.5 * step
     )
     om = exp(so)
@@ -246,7 +253,7 @@ zratio_block_constants = function(delta, eta, slab, alpha, step = 1) {
     jj = i:ny
     y1 = y[i]
     y2 = y[jj]
-    grid = zratio_coupling_grid(sqrt(y1 * y2), delta, slab, step, reach)
+    grid = zratio_coupling_grid(sqrt(y1 * y2), delta, slab, step, log_cutoff)
     k = as.numeric(grid$k)
     d = y1 * y2 * as.numeric(grid$rest)
     y2 = rep(y2, length.out = length(k))
@@ -265,7 +272,7 @@ zratio_block_constants = function(delta, eta, slab, alpha, step = 1) {
     #   det(A) = (y1 + t2 oa) (y2 + t2 ob) - k^2,
     #   det(A) G = | oa (y2 + t2 ob)   -oa k            |
     #              | -ob k             ob (y1 + t2 oa)  |
-    # so every entry is c0 + c1 ob, and the means over ob of det(A)^-p times
+    # so every entry is a0 + a1 ob, and the means over ob of det(A)^-p times
     # powers of ob are leg mixtures with a = (y1 + t2 oa) y2 - k^2 and
     # b = t2 (y1 + t2 oa).
     n_cell = length(k)
@@ -275,38 +282,30 @@ zratio_block_constants = function(delta, eta, slab, alpha, step = 1) {
     e1 = y1 + t2 * oa
     qq = zratio_leg_mixture(e1 * yy - kk^2, t2 * e1, slab)
     over_oa = function(x) as.numeric(matrix(x, n_cell, n_om) %*% wo) / sum(wo)
-    # Entries of det(A) G as c0 + c1 ob, in the order 11, 12, 21, 22.
-    c0 = list(oa * yy, -oa * kk, 0, 0)
-    c1 = list(oa * t2, 0, -kk, e1)
-    # g[[p]]: mean of det(A)^(-1/2) G_p.
-    g = lapply(1:4, function(p) {
-      over_oa(c0[[p]] * qq$q0_3 + c1[[p]] * qq$q1_3)
-    })
-    # h[[p]][[r]]: mean of det(A)^(-1/2) G_p G_r.
-    h = lapply(1:4, function(p) {
-      lapply(1:4, function(r) {
-        over_oa(
-          c0[[p]] * c0[[r]] * qq$q0_5 +
-            (c0[[p]] * c1[[r]] + c1[[p]] * c0[[r]]) * qq$q1_5 +
-            c1[[p]] * c1[[r]] * qq$q2_5
-        )
-      })
-    })
-    # tr(G_i G_j G_i G_j) = sum_abcd G_i[ab] G_j[bc] G_i[cd] G_j[da].
-    tr2 = 0
-    for(a in 1:2) {
-      for(b in 1:2) {
-        for(cc in 1:2) {
-          for(dd in 1:2) {
-            tr2 = tr2 + h[[2 * a + b - 2]][[2 * cc + dd - 2]] *
-              h[[2 * b + cc - 2]][[2 * dd + a - 2]]
-          }
-        }
-      }
+    # Entries of det(A) G, each a0 + a1 ob.
+    a0 = list(g11 = oa * yy, g12 = -oa * kk, g21 = 0, g22 = 0)
+    a1 = list(g11 = oa * t2, g12 = 0, g21 = -kk, g22 = e1)
+    # Mean over the two leg scales of det(A)^(-1/2) times one entry of G, and
+    # times the product of two entries.
+    m1 = function(p) over_oa(a0[[p]] * qq$q0_3 + a1[[p]] * qq$q1_3)
+    m2 = function(p, r) {
+      over_oa(
+        a0[[p]] * a0[[r]] * qq$q0_5 +
+          (a0[[p]] * a1[[r]] + a1[[p]] * a0[[r]]) * qq$q1_5 +
+          a1[[p]] * a1[[r]] * qq$q2_5
+      )
     }
+    # G_i and G_j are independent given K, so the means of tr(G_i G_j) and of
+    # tr(G_i G_j G_i G_j) are sums of products of these means.
+    tr1 = m1("g11")^2 + 2 * m1("g12") * m1("g21") + m1("g22")^2
+    tr2 = m2("g11", "g11")^2 + m2("g22", "g22")^2 +
+      4 * m2("g11", "g12") * m2("g11", "g21") +
+      4 * m2("g11", "g22") * m2("g12", "g21") +
+      2 * m2("g12", "g12") * m2("g21", "g21") +
+      4 * m2("g12", "g22") * m2("g21", "g22")
     total[1, ] = total[1, ] + c(
       sum(wt * d * over_oa(qq$q0_1)^2),
-      sum(wt * d * (g[[1]]^2 + 2 * g[[2]] * g[[3]] + g[[4]]^2)),
+      sum(wt * d * tr1),
       sum(wt * d * tr2)
     )
   }
@@ -367,11 +366,10 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
     )
   }
   # Evaluates a rule on grids that each have every spacing 1.25 times narrower
-  # and every range 1.25 times longer than the one before, and returns the
-  # first value that differs by less than 1e-3, relative, from the value on
-  # the grid before it. The difference covers the spacing and the ends of the
-  # ranges. A relative error of 1e-3 in the ratio moves the log odds of an
-  # edge by 1e-3.
+  # than the one before and longer ranges, and returns the first value that
+  # differs by less than 1e-3, relative, from the value on the grid before it.
+  # The tolerance is the same for psi0 and for the six constants. For psi0, a
+  # relative error of 1e-3 moves the log odds of an edge by 1e-3.
   refine = function(rule, what) {
     coarse = rule(1.25)
     for(step in 1.25^-(0:3)) {
@@ -384,21 +382,23 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
     not_converged(what)
   }
   psi0 = refine(
-    function(step) zratio_psi0(delta, eta, slab, alpha, step),
+    function(step) zratio_psi0(delta, eta, alpha, slab, step),
     "the ratio for a pair of variables without neighbours"
   )
   block = refine(
-    function(step) zratio_block_constants(delta, eta, slab, alpha, step),
+    function(step) zratio_block_constants(delta, eta, alpha, slab, step),
     "the constants for the neighbours of a pair of variables"
   )
-  if(abs(alpha - 1) < 1e-12) {
+  shape_is_one = abs(alpha - 1) < 1e-12
+  if(shape_is_one) {
     # h has the transform (1 + t^2 / (4 eta^2))^-(nu + 1/2), up to a constant
     # that cancels.
+    log_spacing = 0.25
     tg = exp(seq(
       log(min(2 * eta, 1)) - 21, log(2 * eta) + 21 / (2 * nu),
-      by = 0.25
+      by = log_spacing
     ))
-    wt = 0.25 * tg
+    wt = log_spacing * tg
     ihat = (1 + (tg / (2 * eta))^2)^(-nu - 0.5)
   } else {
     # Cosine transform of I_spike on a fixed grid that does not follow the
@@ -428,7 +428,7 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
   # product.
   ghat = ihat * if(slab == "cauchy") exp(-tg) else exp(-tg^2 / 2)
   # On the frequency grid psi0 is the ratio of the two plain sums.
-  if(abs(alpha - 1) < 1e-12 &&
+  if(shape_is_one &&
     !isTRUE(abs(sum(wt * ihat) / sum(wt * ghat) / psi0 - 1) < 1e-4)) {
     not_converged("the tables on the frequency grid")
   }

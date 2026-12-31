@@ -77,7 +77,7 @@ test_that("isolated-edge ratio psi0 at alpha != 1 matches direct Monte Carlo", {
     alpha = cell[1]
     beta = cell[2]
     for(slab in c("normal", "cauchy")) {
-      psi0 = bgms:::zratio_psi0(delta, beta, slab, alpha)
+      psi0 = bgms:::zratio_psi0(delta, beta, alpha, slab)
       set.seed(505)
       n = 2e6
       x1 = rgamma(n, alpha, beta)
@@ -117,7 +117,7 @@ test_that("node channel at alpha != 1 matches direct Monte Carlo", {
   beta = 1
   t2 = 2 * beta * sigma^2
   for(alpha in c(0.5, 2)) {
-    w_quad = bgms:::zratio_block_constants(delta, beta, "normal", alpha)[1:2]
+    w_quad = bgms:::zratio_block_constants(delta, beta, alpha, "normal")[1:2]
     set.seed(606)
     n = 2e6
     x = rgamma(n, delta + alpha + 1, rate = beta)
@@ -137,7 +137,7 @@ test_that("bridge channel at alpha != 1 matches direct Monte Carlo", {
   beta = 1
   t2 = 2 * beta * sigma^2
   alpha = 2
-  cb_quad = bgms:::zratio_block_constants(delta, beta, "normal", alpha)[5:6]
+  cb_quad = bgms:::zratio_block_constants(delta, beta, alpha, "normal")[5:6]
   set.seed(707)
   n = 2e6
   kaa = rgamma(n, alpha, beta)
@@ -164,7 +164,7 @@ test_that("clique-2 moments at alpha != 1 match an importance-sampled reference"
   beta = 1
   t2 = 2 * beta * sigma^2
   alpha = 2
-  e2 = bgms:::zratio_block_constants(delta, beta, "normal", alpha)[3:4]
+  e2 = bgms:::zratio_block_constants(delta, beta, alpha, "normal")[3:4]
   # Importance sampling from the untilted prior: k11, k22 ~ Gamma(alpha,
   # beta), k12 ~ N(0, sigma^2), tilt weight d^delta on the PD region, then
   # the same F-measure moments as the sweep.
