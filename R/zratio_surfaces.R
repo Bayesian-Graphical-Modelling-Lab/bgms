@@ -176,10 +176,8 @@ zratio_cap_tier = function(jobs, cap, dens) {
 # surface when one is attached.
 #
 # Apart from shape 1, the surface was compared with an MCMC reference only at
-# shapes 2, 3, 5 and 10 (certification/zratio_shape_verdict.R) and in one
-# case at shape 0.5 (certification/zratio_deployed_route_cert.R). Those
-# comparisons used complete graphs, a Normal slab, delta = 0.5 * log(12),
-# and eta 1 and 2.
+# shapes 2, 3, 5 and 10 and in one case at shape 0.5. Those comparisons used
+# complete graphs, a Normal slab, delta = 0.5 * log(12), and eta 1 and 2.
 .zratio_surface_shape_lo = 0.5
 .zratio_surface_shape_hi = 10
 
@@ -236,8 +234,7 @@ zratio_cap_tier = function(jobs, cap, dens) {
 # construction, not merely unvalidated. The additive kernel serving there has a
 # known limitation of its own (it discards the ratio on common-neighbour blocks
 # above a delta-dependent size, measured at 12-32 variables and out of reach on
-# small models; certification/zratio_additive_collapse_map.R and
-# zratio_collapse_reachability.R),
+# small models),
 # and that is documented rather than traded for a worse approximation.
 zratio_mediation_off = function(zc) {
   isTRUE(zc$alpha > .zratio_surface_shape_hi)
