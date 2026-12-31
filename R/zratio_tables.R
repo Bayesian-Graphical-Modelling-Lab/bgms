@@ -16,31 +16,18 @@
 # the scale of a Cauchy leg, log t for the frequency), with grids that follow
 # the prior.
 
-# Golub-Welsch Gauss quadrature nodes/weights. kind: "laguerre" (weight
-# x^{glag_a} e^{-x} on (0, Inf); glag_a = 0 is the plain rule), "hermite"
-# (weight e^{-x^2} on (-Inf, Inf)), "legendre" (weight 1 on (-1, 1)).
-zratio_gauss_quad = function(n, kind, glag_a = 0) {
+# Golub-Welsch nodes and weights of the Gauss-Laguerre rule for the weight
+# x^{glag_a} e^{-x} on (0, Inf). glag_a = 0 is the plain rule.
+zratio_gauss_quad = function(n, glag_a = 0) {
   k = seq_len(n - 1)
-  if(kind == "laguerre") {
-    if(glag_a == 0) {
-      a = 2 * seq_len(n) - 1
-      b = k
-      mu0 = 1
-    } else {
-      a = 2 * seq_len(n) - 1 + glag_a
-      b = sqrt(k * (k + glag_a))
-      mu0 = gamma(1 + glag_a)
-    }
-  } else if(kind == "hermite") {
-    a = rep(0, n)
-    b = sqrt(k / 2)
-    mu0 = sqrt(pi)
-  } else if(kind == "legendre") {
-    a = rep(0, n)
-    b = k / sqrt(4 * k^2 - 1)
-    mu0 = 2
+  if(glag_a == 0) {
+    a = 2 * seq_len(n) - 1
+    b = k
+    mu0 = 1
   } else {
-    stop("unknown quadrature kind: ", kind)
+    a = 2 * seq_len(n) - 1 + glag_a
+    b = sqrt(k * (k + glag_a))
+    mu0 = gamma(1 + glag_a)
   }
   J = diag(a)
   for(i in k) {
@@ -58,10 +45,8 @@ zratio_gauss_quad = function(n, kind, glag_a = 0) {
 # Spike pair integral
 #   I_spike(c) = int int (s1 s2)^(alpha - 1) (s1 s2 - c^2)_+^delta
 #                        e^{-beta (s1 + s2)} ds1 ds2,
-# with limit Gamma(nu)^2 beta^{-2 nu} at c = 0, nu = delta + alpha. At
-# alpha = 1 it is closed form,
-#   I_spike(c) = 2 Gamma(nu) beta^{-nu} |c|^nu K_nu(2 beta |c|).
-# For alpha != 1 the product substitution w = sqrt(s1 s2) reduces it to
+# with limit Gamma(nu)^2 beta^{-2 nu} at c = 0, nu = delta + alpha. The
+# product substitution w = sqrt(s1 s2) reduces it to
 #   I_spike(c) = 4 int_{|c|}^Inf w^(2 alpha - 1) (w^2 - c^2)^delta
 #                                K_0(2 beta w) dw,
 # evaluated with the exponentially scaled Bessel so the integrand stays
@@ -78,18 +63,13 @@ zratio_ispike = function(c_val, delta, beta, alpha = 1) {
   out[small] = gamma(nu)^2 * beta^(-2 * nu)
   if(any(!small)) {
     a = ac[!small]
-    if(alpha == 1) {
-      out[!small] = 2 * gamma(nu) * beta^(-nu) * a^nu *
-        besselK(2 * beta * a, nu)
-    } else {
-      gl = zratio_gauss_quad(96, "laguerre", glag_a = delta)
-      s = gl$nodes / (2 * beta)
-      w = gl$weights / (2 * beta)^(delta + 1)
-      cs = outer(a, s, "+")
-      f = cs^(2 * alpha - 1) * outer(2 * a, s, "+")^delta *
-        besselK(2 * beta * cs, 0, expon.scaled = TRUE)
-      out[!small] = 4 * exp(-2 * beta * a) * as.numeric(f %*% w)
-    }
+    gl = zratio_gauss_quad(96, glag_a = delta)
+    s = gl$nodes / (2 * beta)
+    w = gl$weights / (2 * beta)^(delta + 1)
+    cs = outer(a, s, "+")
+    f = cs^(2 * alpha - 1) * outer(2 * a, s, "+")^delta *
+      besselK(2 * beta * cs, 0, expon.scaled = TRUE)
+    out[!small] = 4 * exp(-2 * beta * a) * as.numeric(f %*% w)
   }
   out
 }

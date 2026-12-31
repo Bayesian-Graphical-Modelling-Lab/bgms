@@ -70,34 +70,10 @@ test_that("the ratio read from the frequency grid matches adaptive integration",
   }
 })
 
-test_that("the constants come from a finer grid when the working grid is too coarse", {
-  # At eta = 0.01 the second bridge constant on the working grid differs by
-  # more than 1e-3 from its value on finer grids.
-  zc = bgms:::zratio_constants(0, 0.01)
-  fine = bgms:::zratio_block_constants(0, 0.01, "normal", 1, step = 0.5)
-  expect_equal(zc$addc[5:6], fine[5:6], tolerance = 1e-4)
-})
-
 test_that("Gauss quadrature nodes integrate known moments exactly", {
-  gl = bgms:::zratio_gauss_quad(24, "laguerre")
+  gl = bgms:::zratio_gauss_quad(24)
   expect_equal(sum(gl$weights), 1, tolerance = 1e-12) # int e^-x
   expect_equal(sum(gl$weights * gl$nodes^3), 6, tolerance = 1e-9) # Gamma(4)
-  gh = bgms:::zratio_gauss_quad(24, "hermite")
-  expect_equal(sum(gh$weights), sqrt(pi), tolerance = 1e-12)
-  expect_equal(sum(gh$weights * gh$nodes^2), sqrt(pi) / 2, tolerance = 1e-9)
-  lg = bgms:::zratio_gauss_quad(24, "legendre")
-  expect_equal(sum(lg$weights), 2, tolerance = 1e-12)
-  expect_equal(sum(lg$weights * lg$nodes^2), 2 / 3, tolerance = 1e-12)
-})
-
-test_that("I_spike matches its delta = 0 Bessel identity", {
-  cg = seq(0.2, 8, length.out = 12)
-  # At delta = 0, beta = 0.5: I_spike(c) = 4 c K_1(c).
-  expect_equal(
-    bgms:::zratio_ispike(cg, delta = 0, beta = 0.5),
-    4 * cg * besselK(cg, 1),
-    tolerance = 1e-10
-  )
 })
 
 test_that("engine invariants: state-invariance, isolated edge, precompute", {

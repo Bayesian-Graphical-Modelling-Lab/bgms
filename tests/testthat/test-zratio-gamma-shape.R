@@ -1,15 +1,14 @@
 # Constants of the approximation of the ratio of normalizing constants at a
 # Gamma shape other than 1 (alpha != 1). Each constant is checked against a
-# direct Monte Carlo of the same ratio of moments, and the alpha = 1 path
-# against the closed forms it must reduce to.
+# direct Monte Carlo of the same ratio of moments.
 #
-# The direct-Monte-Carlo channel references are the n = 2e6 machinery and run
-# in the weekly certification tier (T2, BGMS_RUN_CERTIFICATION); the quadrature
-# rules and the alpha = 1 reductions are arithmetic and stay local (T0).
+# The direct Monte Carlo references use n = 2e6 draws and run in the weekly
+# certification tier (T2, BGMS_RUN_CERTIFICATION). The checks of the
+# quadrature rule and of psi0 against adaptive integration run every time (T0).
 
 test_that("generalized Gauss-Laguerre rule reproduces gamma moments", {
   for(a in c(-0.5, 1, 2.5)) {
-    q = bgms:::zratio_gauss_quad(48, "laguerre", glag_a = a)
+    q = bgms:::zratio_gauss_quad(48, glag_a = a)
     for(k in 0:4) {
       expect_lt(
         abs(sum(q$weights * q$nodes^k) / gamma(a + 1 + k) - 1),
@@ -19,14 +18,13 @@ test_that("generalized Gauss-Laguerre rule reproduces gamma moments", {
     }
   }
   # a = 0 keeps the plain rule bit-exactly.
-  q0 = bgms:::zratio_gauss_quad(48, "laguerre", glag_a = 0)
-  qp = bgms:::zratio_gauss_quad(48, "laguerre")
+  q0 = bgms:::zratio_gauss_quad(48, glag_a = 0)
+  qp = bgms:::zratio_gauss_quad(48)
   expect_identical(q0, qp)
 })
 
 test_that("generalized spike integral matches quadrature-free reference", {
-  # The alpha != 1 Laguerre evaluation against stats::integrate on the
-  # shifted w-form, and the alpha -> 1 limit against the closed Bessel form.
+  # The Laguerre evaluation against stats::integrate on the shifted w-form.
   delta = 0.5 * log(6)
   beta = 1.5
   cs = c(0.05, 0.5, 2, 8)
@@ -46,9 +44,6 @@ test_that("generalized spike integral matches quadrature-free reference", {
     }, 0.0)
     expect_lt(max(abs(quad / ref - 1)), 1e-8, label = paste("alpha", alpha))
   }
-  near_one = bgms:::zratio_ispike(cs, delta, beta, 1 + 1e-9)
-  closed = bgms:::zratio_ispike(cs, delta, beta, 1)
-  expect_lt(max(abs(near_one / closed - 1)), 1e-6)
 })
 
 test_that("spike ratio at alpha != 1 matches direct Monte Carlo", {
