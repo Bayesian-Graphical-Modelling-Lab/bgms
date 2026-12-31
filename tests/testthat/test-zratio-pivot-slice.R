@@ -57,7 +57,7 @@ test_that("the exponential shape is bit-identical to the pre-split kernel", {
   # everywhere but the machine that recorded it, while catching nothing a 1e-12
   # pin misses.
   #
-  # logR also depends on the tables from zratio_constants(), so its literal
+  # logR also depends on the tables from zratio_constants(). Its literal
   # changes when their calculation does.
   r = oracle(dense_block(8), 1, 2000L, 500L, 11L)
   expect_equal(r$S1, 0.1798251775467119, tolerance = 1e-12)

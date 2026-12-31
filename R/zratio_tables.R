@@ -81,7 +81,7 @@ zratio_ispike = function(c_val, delta, beta, alpha = 1) {
 #   I_j(z) = int_0^Inf t^j e^-t (t + z)^-p dt,  z = b / (2 a),  j = p - k - 1/2.
 # I_0 is an incomplete Gamma function: pnorm() gives it for p = 1/2 and its
 # recurrence for p = 3/2 and 5/2. I_1 and I_2 follow from t = (t + z) - z. The
-# recurrence loses digits as z grows, so above z = 50 the asymptotic series in
+# recurrence loses digits as z grows. Above z = 50 the asymptotic series in
 # 1 / z is used.
 zratio_leg_mixture = function(a, b, slab) {
   if(slab == "normal") {
@@ -163,7 +163,7 @@ zratio_coupling_grid = function(b, delta, slab, step, log_cutoff) {
 # psi0, the ratio for a pair of variables without neighbours:
 #   psi0 = 1 / int f(k) h(k) dk,  h(k) = E[(1 - k^2 / (Y1 Y2))_+^delta],
 # with Y1 and Y2 independent Gamma(nu, eta). W = sqrt(Y1 Y2) has the density
-# w^(2 nu - 1) K_0(2 eta w) divided by Gamma(nu)^2 / (4 eta^(2 nu)), so
+# w^(2 nu - 1) K_0(2 eta w) divided by Gamma(nu)^2 / (4 eta^(2 nu)), and
 # psi0 = 1 / E[g(W)] with g(w) the integral of f(k) (1 - k^2 / w^2)^delta over
 # (-w, w). A `step` above 1 widens every spacing and shortens every range, and
 # a `step` below 1 does the opposite.
@@ -272,7 +272,7 @@ zratio_block_constants = function(delta, eta, alpha, slab, step = 1) {
     #   det(A) = (y1 + t2 oa) (y2 + t2 ob) - k^2,
     #   det(A) G = | oa (y2 + t2 ob)   -oa k            |
     #              | -ob k             ob (y1 + t2 oa)  |
-    # so every entry is a0 + a1 ob, and the means over ob of det(A)^-p times
+    # Every entry is a0 + a1 ob, and the means over ob of det(A)^-p times
     # powers of ob are leg mixtures with a = (y1 + t2 oa) y2 - k^2 and
     # b = t2 (y1 + t2 oa).
     n_cell = length(k)
@@ -295,7 +295,7 @@ zratio_block_constants = function(delta, eta, alpha, slab, step = 1) {
           a1[[p]] * a1[[r]] * qq$q2_5
       )
     }
-    # G_i and G_j are independent given K, so the means of tr(G_i G_j) and of
+    # G_i and G_j are independent given K. The means of tr(G_i G_j) and of
     # tr(G_i G_j G_i G_j) are sums of products of these means.
     tr1 = m1("g11")^2 + 2 * m1("g12") * m1("g21") + m1("g22")^2
     tr2 = m2("g11", "g11")^2 + m2("g22", "g22")^2 +
@@ -425,8 +425,8 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
     wt[c(1, length(tg))] = tg[2] / 2
     ihat = vapply(tg, function(t) 2 * sum(wc * cos(t * cg) * spike), 0)
   }
-  # G is I_spike convolved with the interaction prior, so its transform is a
-  # product.
+  # G is I_spike convolved with the interaction prior, and the transform of a
+  # convolution is a product.
   ghat = ihat * if(slab == "cauchy") exp(-tg) else exp(-tg^2 / 2)
   # On the frequency grid psi0 is the ratio of the two plain sums.
   if(shape_is_one &&
