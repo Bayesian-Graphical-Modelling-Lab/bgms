@@ -361,7 +361,8 @@ zratio_constants = function(delta, eta, alpha = 1, slab = "normal") {
       "not converge for ", what, " (shape = ", format(alpha), ", eta = ",
       format(eta), ", delta = ", format(delta), ", interaction prior = ",
       slab, "). The hierarchical prior specification cannot be evaluated ",
-      "reliably with these settings.",
+      "reliably with these settings. Use other prior settings or the joint ",
+      "prior specification.",
       call. = FALSE
     )
   }
