@@ -10,12 +10,14 @@
 # delta. A prior with interaction scale s and Gamma rate r gives the same
 # ratio as this one with eta = s * r. The ratio depends on the prior only
 # through delta, eta, alpha and the family of the interaction prior.
-# nu = alpha + delta throughout.
+# nu = alpha + delta throughout. The Cauchy interaction prior is used as a
+# normal with variance omega, where omega is inverse Gamma(1/2, 1/2). omega is
+# called the mixing variance below.
 #
 # Apart from the transform table at shapes other than 1, the integrals are
-# trapezoid sums on a log scale (log y for a diagonal element, log omega for
-# the scale of a Cauchy leg, log t for the frequency), with grids that follow
-# the prior.
+# trapezoid sums on a log scale, with grids that follow the prior: over log y
+# for a diagonal element y of the precision matrix, over log omega for a
+# mixing variance, and over log t for a frequency t.
 
 # Golub-Welsch nodes and weights of the Gauss-Laguerre rule for the weight
 # x^{glag_a} e^{-x} on (0, Inf). glag_a = 0 is the plain rule.
@@ -76,8 +78,8 @@ zratio_ispike = function(c_val, delta, beta, alpha = 1) {
 }
 
 # E[omega^k (a + b omega)^-p] for the six pairs (k, p) in the block constants,
-# returned as q<k>_<2p>. Normal interaction prior: omega = 1. Cauchy: omega is
-# the scale of the normal mixture, inverse Gamma(1/2, 1/2), for which
+# returned as q<k>_<2p>. Under the normal interaction prior omega = 1. Under
+# the Cauchy prior omega is the mixing variance, for which
 #   E[omega^k (a + b omega)^-p] = 2^(p - k) / sqrt(pi) (2 a)^-p I_j(z),
 #   I_j(z) = int_0^Inf t^j e^-t (t + z)^-p dt,  z = b / (2 a),  j = p - k - 1/2.
 # I_0 is an incomplete Gamma function: pnorm() gives it for p = 1/2 and its
@@ -193,20 +195,22 @@ zratio_psi0 = function(delta, eta, alpha, slab, step = 1) {
 # is the matrix whose trace is the conditional second moment of the indirect
 # connection between i and j, and the weight is what integrating the rows of i
 # and j out leaves. With K the block (y for one neighbour; y1, y2 and coupling
-# k for two), t2 = 2 eta, and Omega the diagonal matrix of the leg scales of a
-# row (identity for the normal interaction prior), the means over the leg
-# scales are:
+# k for two), t2 = 2 eta, and Omega the diagonal matrix of the mixing variances
+# of the interactions of i (or of j) with the neighbours (identity for the
+# normal interaction prior), the means over the mixing variances are:
 #   one neighbour   of the weight y M0^2, of the weight times tr(P) y M1^2,
 #                   of the weight times tr(P^2) y M2^2,
 #                   M<k> = E[omega^k (y + t2 omega)^-(k + 1/2)]
 #   bridge          the same with det(K) for y and, inside M, t2 times the
 #                   other diagonal element for t2; tr(P) brings a factor k^2
 #                   and tr(P^2) a factor k^4
-#   connected pair  weight det(K) / sqrt(det(A_i) det(A_j)),
+#   two connected neighbours
+#                   weight det(K) / sqrt(det(A_i) det(A_j)),
 #                   P = G_i G_j,  G = Omega A^-1,  A = K + t2 Omega
 # The prior weight of K is (y1 y2)^(alpha - 1) e^(-eta (y1 + y2)) det(K)^delta
-# f(k). For the Cauchy connected pair the leg scale on the second neighbour is
-# integrated in closed form and the one on the first neighbour on a grid.
+# f(k). Under the Cauchy prior with two connected neighbours, the mixing
+# variance of the interaction with the second neighbour is integrated in
+# closed form and that of the first on a grid.
 # Returns c(w1, w2, e1, e2, b1, b2), the two constants of each block.
 # `step` is as in zratio_psi0.
 zratio_block_constants = function(delta, eta, alpha, slab, step = 1) {
@@ -234,7 +238,8 @@ zratio_block_constants = function(delta, eta, alpha, slab, step = 1) {
   node = c(sum(wy * y * q$q1_3^2), sum(wy * y * q$q2_5^2)) /
     sum(wy * y * q$q0_1^2)
 
-  # Scale of the leg on the first neighbour, for the connected pair.
+  # Mixing variance of the interaction with the first neighbour, for two
+  # connected neighbours.
   if(slab == "cauchy") {
     so = seq(
       -log(2 * (log_cutoff + 10)), log(max(1, max(y) / t2)) + log_cutoff,
@@ -248,7 +253,7 @@ zratio_block_constants = function(delta, eta, alpha, slab, step = 1) {
   }
   n_om = length(om)
 
-  # Rows: connected pair, bridge. Columns: weight, tr(P), tr(P^2).
+  # Rows: two connected neighbours, bridge. Columns: weight, tr(P), tr(P^2).
   total = matrix(0, 2, 3)
   for(i in seq_len(ny)) {
     jj = i:ny
@@ -269,13 +274,14 @@ zratio_block_constants = function(delta, eta, alpha, slab, step = 1) {
       sum(wt * d * k^4 * qa$q2_5 * qb$q2_5)
     )
 
-    # Connected pair. With oa and ob the two leg scales of a row,
+    # Two connected neighbours. With oa and ob the mixing variances of the
+    # interactions of i (or of j) with the first and the second neighbour,
     #   det(A) = (y1 + t2 oa) (y2 + t2 ob) - k^2,
     #   det(A) G = | oa (y2 + t2 ob)   -oa k            |
     #              | -ob k             ob (y1 + t2 oa)  |
     # Every entry is a0 + a1 ob, and the means over ob of det(A)^-p times
-    # powers of ob are leg mixtures with a = (y1 + t2 oa) y2 - k^2 and
-    # b = t2 (y1 + t2 oa).
+    # powers of ob come from zratio_leg_mixture() with
+    # a = (y1 + t2 oa) y2 - k^2 and b = t2 (y1 + t2 oa).
     n_cell = length(k)
     oa = rep(om, each = n_cell)
     kk = rep(k, n_om)
@@ -286,7 +292,7 @@ zratio_block_constants = function(delta, eta, alpha, slab, step = 1) {
     # Entries of det(A) G, each a0 + a1 ob.
     a0 = list(g11 = oa * yy, g12 = -oa * kk, g21 = 0, g22 = 0)
     a1 = list(g11 = oa * t2, g12 = 0, g21 = -kk, g22 = e1)
-    # Mean over the two leg scales of det(A)^(-1/2) times one entry of G, and
+    # Mean over oa and ob of det(A)^(-1/2) times one entry of G, and
     # times the product of two entries.
     m1 = function(p) over_oa(a0[[p]] * qq$q0_3 + a1[[p]] * qq$q1_3)
     m2 = function(p, r) {
