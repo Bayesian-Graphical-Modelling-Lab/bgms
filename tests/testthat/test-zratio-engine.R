@@ -71,7 +71,7 @@ test_that("the ratio read from the frequency grid matches adaptive integration",
 })
 
 test_that("Gauss quadrature nodes integrate known moments exactly", {
-  gl = bgms:::zratio_gauss_quad(24)
+  gl = bgms:::gauss_laguerre(24)
   expect_equal(sum(gl$weights), 1, tolerance = 1e-12) # int e^-x
   expect_equal(sum(gl$weights * gl$nodes^3), 6, tolerance = 1e-9) # Gamma(4)
 })

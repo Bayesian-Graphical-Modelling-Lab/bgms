@@ -19,29 +19,20 @@
 # for a diagonal element y of the precision matrix, over log omega for a
 # mixing variance, and over log t for a frequency t.
 
-# Golub-Welsch nodes and weights of the Gauss-Laguerre rule for the weight
-# x^{glag_a} e^{-x} on (0, Inf). glag_a = 0 is the plain rule.
-zratio_gauss_quad = function(n, glag_a = 0) {
-  k = seq_len(n - 1)
-  if(glag_a == 0) {
-    a = 2 * seq_len(n) - 1
-    b = k
-    mu0 = 1
-  } else {
-    a = 2 * seq_len(n) - 1 + glag_a
-    b = sqrt(k * (k + glag_a))
-    mu0 = gamma(1 + glag_a)
-  }
-  J = diag(a)
-  for(i in k) {
-    J[i, i + 1] = b[i]
-    J[i + 1, i] = b[i]
-  }
-  ev = eigen(J, symmetric = TRUE)
-  ord = order(ev$values)
+# Nodes and weights of the Gauss-Laguerre rule with n points, for the weight
+# x^power e^(-x) on (0, Inf). The nodes are the eigenvalues of the Jacobi
+# matrix of the Laguerre polynomials (Golub-Welsch).
+gauss_laguerre = function(n, power = 0) {
+  index = seq_len(n - 1)
+  jacobi = diag(2 * seq_len(n) - 1 + power)
+  off_diagonal = sqrt(index * (index + power))
+  jacobi[cbind(index, index + 1)] = off_diagonal
+  jacobi[cbind(index + 1, index)] = off_diagonal
+  eig = eigen(jacobi, symmetric = TRUE)
+  ascending = order(eig$values)
   list(
-    nodes = ev$values[ord],
-    weights = mu0 * ev$vectors[1, ord]^2
+    nodes = eig$values[ascending],
+    weights = gamma(power + 1) * eig$vectors[1, ascending]^2
   )
 }
 
@@ -66,7 +57,7 @@ zratio_ispike = function(c_val, delta, beta, alpha = 1) {
   out[small] = gamma(nu)^2 * beta^(-2 * nu)
   if(any(!small)) {
     a = ac[!small]
-    gl = zratio_gauss_quad(96, glag_a = delta)
+    gl = gauss_laguerre(96, power = delta)
     s = gl$nodes / (2 * beta)
     w = gl$weights / (2 * beta)^(delta + 1)
     cs = outer(a, s, "+")

@@ -8,7 +8,7 @@
 
 test_that("generalized Gauss-Laguerre rule reproduces gamma moments", {
   for(a in c(-0.5, 1, 2.5)) {
-    q = bgms:::zratio_gauss_quad(48, glag_a = a)
+    q = bgms:::gauss_laguerre(48, power = a)
     for(k in 0:4) {
       expect_lt(
         abs(sum(q$weights * q$nodes^k) / gamma(a + 1 + k) - 1),
@@ -18,8 +18,8 @@ test_that("generalized Gauss-Laguerre rule reproduces gamma moments", {
     }
   }
   # a = 0 keeps the plain rule bit-exactly.
-  q0 = bgms:::zratio_gauss_quad(48, glag_a = 0)
-  qp = bgms:::zratio_gauss_quad(48)
+  q0 = bgms:::gauss_laguerre(48, power = 0)
+  qp = bgms:::gauss_laguerre(48)
   expect_identical(q0, qp)
 })
 
