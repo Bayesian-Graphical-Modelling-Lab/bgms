@@ -57,14 +57,11 @@ test_that("the exponential shape is bit-identical to the pre-split kernel", {
   # everywhere but the machine that recorded it, while catching nothing a 1e-12
   # pin misses.
   #
-  # One consequence: logR also tracks the constants vintage (the theta
-  # quadrature going from 64 to 128 points moved it by 6e-15), and that signal
-  # is the same size as the platform noise, so this test cannot carry it.
-  # Vintage detection belongs to the fixture's static-move guard and the
-  # certification ladder, both of which compare runs on one machine.
+  # logR also depends on the tables from zratio_constants(). Its literal
+  # changes when their calculation does.
   r = oracle(dense_block(8), 1, 2000L, 500L, 11L)
   expect_equal(r$S1, 0.1798251775467119, tolerance = 1e-12)
-  expect_equal(r$logR, 0.60844358005727470, tolerance = 1e-12)
+  expect_equal(r$logR, 0.60717154010556285, tolerance = 1e-12)
   # No accept step and no slice at the exponential shape.
   expect_equal(r$im_proposed, 0)
   expect_equal(r$n_slice_cap, 0)

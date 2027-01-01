@@ -1,20 +1,14 @@
-# Gamma-shape (alpha != 1) Z-ratio constants. The channel builders carry
-# the diagonal prior K_ii ~ Gamma(alpha, beta) with the prior weight on the
-# raw diagonals: the spike/slab pair integrals gain a (s1 s2)^(alpha - 1)
-# factor (generalized Gauss-Laguerre axes), the node channel folds the
-# weight into the tilt exponent (delta + alpha), and the clique-2 sweep
-# corrects the alpha = 1 conjugate proposal by an independence-Metropolis
-# ratio (K_ii_new / K_ii_old)^(alpha - 1). Each generalized channel is
-# checked against a direct Monte Carlo of the same moment ratio, and the
-# alpha = 1 path against the closed forms it must reduce to.
+# Constants of the approximation of the ratio of normalizing constants at a
+# Gamma shape other than 1 (alpha != 1). Each constant is checked against a
+# direct Monte Carlo of the same ratio of moments.
 #
-# The direct-Monte-Carlo channel references are the n = 2e6 machinery and run
-# in the weekly certification tier (T2, BGMS_RUN_CERTIFICATION); the quadrature
-# rules and the alpha = 1 reductions are arithmetic and stay local (T0).
+# The direct Monte Carlo references use n = 2e6 draws and run in the weekly
+# certification tier (T2, BGMS_RUN_CERTIFICATION). The checks of the
+# quadrature rule and of psi0 against adaptive integration run every time (T0).
 
 test_that("generalized Gauss-Laguerre rule reproduces gamma moments", {
   for(a in c(-0.5, 1, 2.5)) {
-    q = bgms:::zratio_gauss_quad(48, "laguerre", glag_a = a)
+    q = bgms:::gauss_laguerre(48, power = a)
     for(k in 0:4) {
       expect_lt(
         abs(sum(q$weights * q$nodes^k) / gamma(a + 1 + k) - 1),
@@ -24,14 +18,13 @@ test_that("generalized Gauss-Laguerre rule reproduces gamma moments", {
     }
   }
   # a = 0 keeps the plain rule bit-exactly.
-  q0 = bgms:::zratio_gauss_quad(48, "laguerre", glag_a = 0)
-  qp = bgms:::zratio_gauss_quad(48, "laguerre")
+  q0 = bgms:::gauss_laguerre(48, power = 0)
+  qp = bgms:::gauss_laguerre(48)
   expect_identical(q0, qp)
 })
 
 test_that("generalized spike integral matches quadrature-free reference", {
-  # The alpha != 1 Laguerre evaluation against stats::integrate on the
-  # shifted w-form, and the alpha -> 1 limit against the closed Bessel form.
+  # The Laguerre evaluation against stats::integrate on the shifted w-form.
   delta = 0.5 * log(6)
   beta = 1.5
   cs = c(0.05, 0.5, 2, 8)
@@ -51,9 +44,6 @@ test_that("generalized spike integral matches quadrature-free reference", {
     }, 0.0)
     expect_lt(max(abs(quad / ref - 1)), 1e-8, label = paste("alpha", alpha))
   }
-  near_one = bgms:::zratio_ispike(cs, delta, beta, 1 + 1e-9)
-  closed = bgms:::zratio_ispike(cs, delta, beta, 1)
-  expect_lt(max(abs(near_one / closed - 1)), 1e-6)
 })
 
 test_that("spike ratio at alpha != 1 matches direct Monte Carlo", {
@@ -82,14 +72,12 @@ test_that("isolated-edge ratio psi0 at alpha != 1 matches direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
-  beta = 1
-  for(alpha in c(0.5, 2)) {
+  # Shape and eta.
+  for(cell in list(c(0.5, 1), c(2, 1), c(20, 0.25))) {
+    alpha = cell[1]
+    beta = cell[2]
     for(slab in c("normal", "cauchy")) {
-      pair = bgms:::zratio_pair_integrals(delta,
-        sigma = 1, beta = beta,
-        slab = slab, alpha = alpha
-      )
-      psi0 = pair$ispike(0) / pair$g(0)
+      psi0 = bgms:::zratio_psi0(delta, beta, alpha, slab)
       set.seed(505)
       n = 2e6
       x1 = rgamma(n, alpha, beta)
@@ -99,13 +87,29 @@ test_that("isolated-edge ratio psi0 at alpha != 1 matches direct Monte Carlo", {
       g0 = mean(ifelse(k^2 < x1 * x2, (x1 * x2 - k^2)^delta, 0))
       expect_lt(
         abs((i0 / g0) / psi0 - 1), 0.02,
-        label = paste0("alpha = ", alpha, ", ", slab)
+        label = paste0("alpha = ", alpha, ", eta = ", beta, ", ", slab)
       )
     }
   }
 })
 
-test_that("node channel at alpha != 1 matches direct Monte Carlo", {
+test_that("psi0 at a small shape matches adaptive integration", {
+  # At delta = 0 under the normal interaction prior 1 / psi0 = E[2 pnorm(W) - 1],
+  # where W has the density 4 eta^(2 nu) w^(2 nu - 1) K_0(2 eta w) / Gamma(nu)^2.
+  # Here eta = 1 and the integral is over s = log(w).
+  nu = 0.05
+  mean_g = integrate(function(s) {
+    w = exp(s)
+    exp(log(4) - 2 * lgamma(nu) + 2 * nu * s) * besselK(2 * w, 0) *
+      (2 * pnorm(w) - 1)
+  }, -60, 4, rel.tol = 1e-10)$value
+  expect_equal(
+    bgms:::zratio_constants(0, 1, alpha = nu)$psi0, 1 / mean_g,
+    tolerance = 1e-6
+  )
+})
+
+test_that("constants for one shared neighbour at alpha != 1 match direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
@@ -113,7 +117,7 @@ test_that("node channel at alpha != 1 matches direct Monte Carlo", {
   beta = 1
   t2 = 2 * beta * sigma^2
   for(alpha in c(0.5, 2)) {
-    w_quad = bgms:::zratio_node_channel(delta, sigma, beta, alpha = alpha)
+    w_quad = bgms:::zratio_block_constants(delta, beta, alpha, "normal")[1:2]
     set.seed(606)
     n = 2e6
     x = rgamma(n, delta + alpha + 1, rate = beta)
@@ -125,7 +129,7 @@ test_that("node channel at alpha != 1 matches direct Monte Carlo", {
   }
 })
 
-test_that("bridge channel at alpha != 1 matches direct Monte Carlo", {
+test_that("constants for a bridge at alpha != 1 match direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
@@ -133,7 +137,7 @@ test_that("bridge channel at alpha != 1 matches direct Monte Carlo", {
   beta = 1
   t2 = 2 * beta * sigma^2
   alpha = 2
-  cb_quad = bgms:::zratio_bridge_channel(delta, sigma, beta, alpha = alpha)
+  cb_quad = bgms:::zratio_block_constants(delta, beta, alpha, "normal")[5:6]
   set.seed(707)
   n = 2e6
   kaa = rgamma(n, alpha, beta)
@@ -152,7 +156,7 @@ test_that("bridge channel at alpha != 1 matches direct Monte Carlo", {
   expect_lt(abs(cb2 / cb_quad[2] - 1), 0.04)
 })
 
-test_that("clique-2 moments at alpha != 1 match an importance-sampled reference", {
+test_that("constants for two connected shared neighbours at alpha != 1 match an importance-sampled reference", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
@@ -160,13 +164,9 @@ test_that("clique-2 moments at alpha != 1 match an importance-sampled reference"
   beta = 1
   t2 = 2 * beta * sigma^2
   alpha = 2
-  e2 = bgms:::zratio_clique2_moments(delta, sigma, beta,
-    alpha = alpha,
-    n_mc = 60000
-  )
+  e2 = bgms:::zratio_block_constants(delta, beta, alpha, "normal")[3:4]
   # Importance sampling from the untilted prior: k11, k22 ~ Gamma(alpha,
-  # beta), k12 ~ N(0, sigma^2), tilt weight d^delta on the PD region, then
-  # the same F-measure moments as the sweep.
+  # beta), k12 ~ N(0, sigma^2), tilt weight d^delta on the PD region.
   set.seed(808)
   n = 2e6
   k11 = rgamma(n, alpha, beta)

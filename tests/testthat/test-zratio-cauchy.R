@@ -22,36 +22,37 @@ skip_unless_slow = function() {
   )
 }
 
-test_that("Cauchy node channel matches direct Monte Carlo", {
+test_that("Cauchy constants for one shared neighbour match direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
   sigma = 1
-  beta = 1
-  t2 = 2 * beta * sigma^2
-  w_quad = bgms:::zratio_node_channel(delta, sigma, beta, slab = "cauchy")
-  set.seed(101)
-  n = 1e6
-  x = rgamma(n, delta + 2, rate = beta)
-  oa = 1 / rnorm(n)^2
-  ob = 1 / rnorm(n)^2
-  da = x + t2 * oa
-  db = x + t2 * ob
-  den = mean((da * db)^-0.5)
-  w1 = sigma^4 * mean(oa * ob * (da * db)^-1.5) / den
-  w2 = sigma^8 * mean((oa * ob)^2 * (da * db)^-2.5) / den
-  expect_lt(abs(w1 / w_quad[1] - 1), 0.01)
-  expect_lt(abs(w2 / w_quad[2] - 1), 0.02)
+  for(beta in c(1, 0.25)) {
+    t2 = 2 * beta * sigma^2
+    w_quad = bgms:::zratio_block_constants(delta, beta, 1, "cauchy")[1:2]
+    set.seed(101)
+    n = 1e6
+    x = rgamma(n, delta + 2, rate = beta)
+    oa = 1 / rnorm(n)^2
+    ob = 1 / rnorm(n)^2
+    da = x + t2 * oa
+    db = x + t2 * ob
+    den = mean((da * db)^-0.5)
+    w1 = sigma^4 * mean(oa * ob * (da * db)^-1.5) / den
+    w2 = sigma^8 * mean((oa * ob)^2 * (da * db)^-2.5) / den
+    expect_lt(abs(w1 / w_quad[1] - 1), 0.01, label = paste("eta", beta))
+    expect_lt(abs(w2 / w_quad[2] - 1), 0.02, label = paste("eta", beta))
+  }
 })
 
-test_that("Cauchy bridge channel matches direct Monte Carlo", {
+test_that("Cauchy constants for a bridge match direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
   sigma = 1
   beta = 1
   t2 = 2 * beta * sigma^2
-  cb_quad = bgms:::zratio_bridge_channel(delta, sigma, beta, slab = "cauchy")
+  cb_quad = bgms:::zratio_block_constants(delta, beta, 1, "cauchy")[5:6]
   set.seed(202)
   n = 2e6
   kaa = rexp(n, beta)
@@ -78,11 +79,7 @@ test_that("Cauchy isolated-edge ratio psi0 matches direct Monte Carlo", {
   skip_on_cran()
   skip_unless_certification()
   delta = 0.5 * log(6)
-  pair = bgms:::zratio_pair_integrals(delta,
-    sigma = 1, beta = 1,
-    slab = "cauchy"
-  )
-  psi0 = pair$ispike(0) / pair$g(0)
+  psi0 = bgms:::zratio_psi0(delta, 1, 1, "cauchy")
   set.seed(303)
   n = 2e6
   x1 = rexp(n, 1)
